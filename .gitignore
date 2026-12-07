@@ -1,0 +1,9 @@
+__pycache__/
+.pytest_cache/
+build-dir/
+.flatpak-builder/
+dist/
+*.deb
+*.egg-info/
+build/
+.venv/

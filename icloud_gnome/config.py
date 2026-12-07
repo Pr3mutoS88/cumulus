@@ -1,0 +1,25 @@
+# The only place name and ID are defined; packaging/build.sh reads them from here.
+APP_ID = "io.github.cumulus.Cumulus"
+APP_NAME = "Cumulus"
+APP_SLUG = "cumulus"  # package, command and folder name
+APP_VERSION = "0.1.0"
+
+HOME_URL = "https://www.icloud.com"
+SETUP_URL = "https://setup.icloud.com/setup/ws/1"
+
+# Same values icloud.com sends; Apple has accepted older ones for years.
+CLIENT_PARAMS = {
+    "clientBuildNumber": "2534Project66",
+    "clientMasteringNumber": "2534B22",
+}
+
+# Apple-owned domains (and their subdomains) the embedded login view may load
+# anything from, over HTTPS only. Every other host is blocked, for page
+# navigations as well as scripts, images, XHR and WebSockets.
+ALLOWED_LOGIN_HOSTS = (
+    "icloud.com", "apple.com", "cdn-apple.com", "apple-cloudkit.com",
+    "icloud-content.com", "mzstatic.com",
+)
+
+# Apple-owned domains the Python client may send session cookies to.
+ALLOWED_API_HOSTS = ("icloud.com", "apple.com", "apple-cloudkit.com", "icloud-content.com")

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@ID@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>@NAME@</name>
+  <summary>Sicherer iCloud-Zugang für Linux</summary>
+  <description>
+    <p>Anmeldung auf Apples eigener Seite inklusive Zwei-Faktor-Code. Die App sieht dein Passwort nie, die Sitzung liegt nur im Schlüsselbund, und alle Verbindungen gehen verschlüsselt und direkt an Apple.</p>
+  </description>
+  <launchable type="desktop-id">@ID@.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

@@ -1,0 +1,137 @@
+# Cumulus – Login-Prototyp (Phase 0)
+
+> **Hinweis:** Cumulus ist ein inoffizielles Projekt und steht in keiner
+> Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc.
+
+Dieser Prototyp prüft nur eine Frage: **Trägt der Login-Weg?** Also: Kann man
+sich auf Apples eigener Seite in einem eingebetteten Fenster anmelden, und kann
+die App danach mit dieser Sitzung auf Fotos und Kontakte zugreifen?
+
+Wenn alles klappt, zeigt die App deinen Namen, deine Apple-ID, die Anzahl deiner
+Fotos und die Anzahl deiner Kontakte.
+
+## Was die App tut und was nicht
+
+- Sie öffnet `www.icloud.com` in einem eigenen, flüchtigen Webfenster.
+  Dort meldest du dich ganz normal an, inklusive Zwei-Faktor-Code.
+- Sie liest **kein Passwort** und schleust keine Skripte in die Seite ein.
+  Sie wartet nur, bis Apple das Sitzungs-Cookie setzt.
+- Die Sitzungs-Cookies (nur von `icloud.com` und `apple.com`) landen im
+  **GNOME-Schlüsselbund** (Eintrag „iCloud-Sitzung (Cumulus)“),
+  nirgends sonst. Das Webfenster selbst speichert nichts auf der Festplatte.
+- Im Webfenster sind nur HTTPS-Seiten von Apple erlaubt. Ein Inhaltsfilter
+  blockiert außerdem jedes Skript, Bild oder jede Datenverbindung, die nicht
+  von einer Apple-Domain kommt. Die Seite wird erst geladen, wenn dieser Filter
+  aktiv ist. In der Titelleiste siehst du den aktuellen Server und ein Schloss.
+- Netzwerkverkehr geht ausschließlich an Apple-Server: immer HTTPS mit
+  Zertifikatsprüfung, ohne Proxy, Weiterleitungen nur zu Apple. Ein ungültiges
+  Zertifikat bricht ab, es gibt kein „Trotzdem fortfahren“.
+- Beim Start entfernt die App Umgebungsvariablen, die Verkehr umleiten oder
+  TLS-Schlüssel mitschreiben könnten (`HTTPS_PROXY`, `SSLKEYLOGFILE`,
+  `SSL_CERT_FILE` u. a., siehe `icloud_gnome/netsec.py`).
+- Die App schreibt keine Logs und keine temporären Dateien. Auf der Festplatte
+  liegt nur die kompilierte Filterliste in `~/.cache/cumulus/` (keine
+  persönlichen Daten).
+- „Abmelden“ (Symbol oben rechts) beendet die Sitzung bei Apple und löscht den
+  Schlüsselbund-Eintrag.
+
+## Installation als Paket (Linux Mint 22, Ubuntu 24.04, Debian 13)
+
+```sh
+sudo apt install ./cumulus_0.1.0_all.deb
+```
+
+Die fertige `.deb` gibt es unter **Releases** auf GitHub.
+
+Danach steht **Cumulus** im Startmenü. Entfernen: `sudo apt remove cumulus`.
+Paket neu bauen: `sh packaging/build.sh` (Name, App-ID und Version kommen nur
+aus `icloud_gnome/config.py`).
+
+**Flatpak (optional, für andere Distributionen):** Das Manifest liegt unter
+`packaging/flatpak/`. Die Sandbox erlaubt nur Netz und Fenster, keinen
+Dateizugriff und keinen Zugriff auf den übrigen Schlüsselbund. Bauen:
+
+```sh
+flatpak install --user flathub org.gnome.Platform//50 org.gnome.Sdk//50
+flatpak-builder --user --install --force-clean build-dir packaging/flatpak/io.github.cumulus.Cumulus.yml
+```
+
+## Installation der Abhängigkeiten (zum Starten aus dem Quellordner)
+
+Es werden nur Pakete der Distribution gebraucht, keine Python-Pakete aus dem Netz.
+
+**Fedora**
+
+```sh
+sudo dnf install python3-gobject gtk4 libadwaita webkitgtk6.0 libsecret
+```
+
+**Ubuntu / Debian (ab Ubuntu 24.04, Debian 13)**
+
+```sh
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-secret-1
+```
+
+**Arch**
+
+```sh
+sudo pacman -S python-gobject gtk4 libadwaita webkitgtk-6.0 libsecret
+```
+
+## Starten
+
+```sh
+./run.sh
+```
+
+(oder `python3 -m icloud_gnome` im Projektordner)
+
+## Was du bitte testest
+
+1. App starten, auf **Bei iCloud anmelden** klicken.
+2. Im Fenster anmelden, 2FA-Code eingeben. Wenn Apple fragt, ob du diesem
+   Browser vertrauen willst: **Vertrauen** wählen (sonst läuft die Sitzung
+   schneller ab).
+3. Das Fenster sollte sich von selbst schließen, danach Name, Apple-ID und die
+   beiden Zahlen erscheinen.
+4. App schließen und neu starten: Du solltest **ohne** erneute Anmeldung
+   direkt drin sein.
+5. Optional: In „Passwörter und Schlüssel“ (Seahorse) den Eintrag
+   „iCloud-Sitzung“ ansehen.
+
+Bitte melde zurück, an welchem Schritt es hakt, und wenn möglich die Ausgabe im
+Terminal. Typische Stolpersteine, die wir mit diesem Test herausfinden wollen:
+
+- Apple lehnt das eingebettete Webfenster als „nicht unterstützten Browser“ ab.
+- Das Fenster schließt sich nach der Anmeldung nicht (dann hat Apple das
+  Cookie anders benannt).
+- Die Zahlen zeigen „Fehler: …“ (dann hat sich eine Schnittstelle geändert).
+
+## Erweiterter Datenschutz (ADP)
+
+Ist bei dir aktuell aus. Der Code ist trotzdem vorbereitet: Mit ADP fragt die
+App beim Laden der Fotos über Apples Schnittstelle die Freigabe auf deinem
+iPhone oder Mac an (`ICloudClient.ensure_web_access`). Ohne ADP ist das ein
+einzelner, folgenloser Aufruf.
+
+## Aufbau
+
+| Datei | Aufgabe |
+|---|---|
+| `icloud_gnome/app.py` | Hauptfenster (GTK4/libadwaita) |
+| `icloud_gnome/login.py` | Anmeldefenster (WebKitGTK, flüchtig, Domain-Sperre) |
+| `icloud_gnome/keyring.py` | Sitzung im GNOME-Schlüsselbund (libsecret) |
+| `icloud_gnome/client.py` | iCloud-Webdienste (validate, Fotos, Kontakte, ADP) |
+| `icloud_gnome/cookies.py` | Cookie-Umwandlung WebKit ↔ Python |
+| `packaging/` | .deb-Bau, Flatpak-Manifest, Startmenü-Eintrag, Logo |
+| `icloud_gnome/netsec.py` | Netzwerk-Absicherung (TLS, Proxy, Weiterleitungen, Inhaltsfilter) |
+| `tests/` | Tests mit nachgebildeten Apple-Antworten |
+
+Tests ausführen: `python3 -m pytest` (braucht `python3-pytest`).
+
+Die Aufrufe an Apples Webdienste orientieren sich an
+[pyicloud](https://pypi.org/project/pyicloud) (MIT-Lizenz).
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).

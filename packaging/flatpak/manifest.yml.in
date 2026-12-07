@@ -1,0 +1,32 @@
+# Erzeugt von packaging/build.sh aus manifest.yml.in. Bauen und installieren:
+#   flatpak install --user flathub org.gnome.Platform//50 org.gnome.Sdk//50
+#   flatpak-builder --user --install --force-clean build-dir packaging/flatpak/@ID@.yml
+id: @ID@
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: @SLUG@
+finish-args:
+  # Sandbox: nur Netz, Fenster und Grafik. Kein Zugriff auf Dateien, keine
+  # fremden D-Bus-Dienste. Ohne --talk-name=org.freedesktop.secrets speichert
+  # libsecret die Sitzung verschlüsselt im App-eigenen Bereich (Secret-Portal),
+  # sodass die App die übrigen Schlüsselbund-Einträge nicht lesen kann und
+  # andere Flatpaks diesen nicht.
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+modules:
+  - name: @SLUG@
+    buildsystem: simple
+    build-commands:
+      - sh packaging/build.sh stage "" /app/lib/@SLUG@ /app
+      - sed -i '1s|.*|#!/usr/bin/python3 -I|' /app/bin/@SLUG@
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - dist
+          - build-dir
+          - .flatpak-builder
