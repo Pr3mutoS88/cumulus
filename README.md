@@ -151,6 +151,16 @@ Tests ausführen: `python3 -m pytest` (braucht `python3-pytest`).
 Die Aufrufe an Apples Webdienste orientieren sich an
 [pyicloud](https://pypi.org/project/pyicloud) (MIT-Lizenz).
 
+## Neue Version veröffentlichen
+
+Das geht automatisch über GitHub Actions (`.github/workflows/release.yml`):
+
+1. Im Pull Request die Version in `icloud_gnome/config.py` erhöhen und die
+   Release-Notes als `release-notes/<Version>.md` anlegen.
+2. Pull Request mergen. GitHub testet, baut die `.deb` und legt das Release
+   `v<Version>` mit Datei und Notes an. Die Projektseite (`docs/`) wird mit
+   dem Merge ebenfalls aktuell.
+
 ## Rechte
 
 Copyright © 2026 Maximilian Baumbach. Alle Rechte vorbehalten.
