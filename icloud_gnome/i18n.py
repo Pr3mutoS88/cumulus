@@ -43,8 +43,9 @@ EN: dict[str, str] = {
     "iCloud und Apple sind Marken von Apple Inc.":
         "Unofficial project. Not affiliated with Apple Inc. "
         "iCloud and Apple are trademarks of Apple Inc.",
-    "Copyright © {year} {author}. Veröffentlicht unter der MIT-Lizenz.":
-        "Copyright © {year} {author}. Released under the MIT License.",
+    "Copyright © {year} {author}. Alle Rechte vorbehalten.":
+        "Copyright © {year} {author}. All rights reserved.",
+    "Alle Rechte vorbehalten.": "All rights reserved.",
     # login.py
     "Bei Apple anmelden": "Sign in with Apple",
     "Schutzfilter konnte nicht aktiviert werden": "Protection filter could not be enabled",

@@ -46,7 +46,7 @@ Systemsprache: Deutsch, wenn sie Deutsch ist, sonst Englisch. Zum Ausprobieren:
 ## Installation als Paket (Linux Mint 22, Ubuntu 24.04, Debian 13)
 
 ```sh
-sudo apt install ./cumulus_0.2.1_all.deb
+sudo apt install ./cumulus_0.2.2_all.deb
 ```
 
 Die fertige `.deb` gibt es unter **Releases** auf GitHub.
@@ -141,6 +141,6 @@ Tests ausführen: `python3 -m pytest` (braucht `python3-pytest`).
 Die Aufrufe an Apples Webdienste orientieren sich an
 [pyicloud](https://pypi.org/project/pyicloud) (MIT-Lizenz).
 
-## Lizenz
+## Rechte
 
-Copyright © 2026 Maximilian Baumbach. Veröffentlicht unter der MIT-Lizenz, siehe [`LICENSE`](LICENSE).
+Copyright © 2026 Maximilian Baumbach. Alle Rechte vorbehalten.
