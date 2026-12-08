@@ -58,11 +58,23 @@ Systemsprache: Deutsch, wenn sie Deutsch ist, sonst Englisch. Zum Ausprobieren:
 
 ## Installation als Paket (Linux Mint 22, Ubuntu 24.04, Debian 13)
 
+Am einfachsten über die Cumulus-Paketquelle, dann kommen Updates automatisch
+über die Aktualisierungsverwaltung:
+
 ```sh
-sudo apt install ./cumulus_0.5.1_all.deb
+wget -qO- https://pr3mutos88.github.io/cumulus/apt/cumulus-archive-keyring.gpg | sudo tee /usr/share/keyrings/cumulus-archive-keyring.gpg >/dev/null
+wget -qO- https://pr3mutos88.github.io/cumulus/apt/cumulus.list | sudo tee /etc/apt/sources.list.d/cumulus.list >/dev/null
+sudo apt update && sudo apt install cumulus
 ```
 
-Die fertige `.deb` gibt es unter **Releases** auf GitHub.
+Oder die fertige `.deb` unter **Releases** auf GitHub herunterladen und mit
+Doppelklick installieren (`sudo apt install ./cumulus_0.6.0_all.deb`). Ab
+Version 0.6.0 bringt das Paket die Paketquelle selbst mit, Updates kommen
+also auch so automatisch.
+
+Die Paketquelle liegt unter `https://pr3mutos88.github.io/cumulus/apt` und ist
+mit dem Schlüssel `F5F5 69FE 0E8C FAE5 4533  D427 1E8F 599E 9BC3 93CB`
+signiert (`packaging/apt/cumulus-archive-keyring.gpg`).
 
 Danach steht **Cumulus** im Startmenü. Entfernen: `sudo apt remove cumulus`.
 Paket neu bauen: `sh packaging/build.sh` (Name, App-ID und Version kommen nur
@@ -167,8 +179,12 @@ Das geht automatisch über GitHub Actions (`.github/workflows/release.yml`):
 1. Im Pull Request die Version in `icloud_gnome/config.py` erhöhen und die
    Release-Notes als `release-notes/<Version>.md` anlegen.
 2. Pull Request mergen. GitHub testet, baut die `.deb` und legt das Release
-   `v<Version>` mit Datei und Notes an. Die Projektseite (`docs/`) wird mit
-   dem Merge ebenfalls aktuell.
+   `v<Version>` mit Datei und Notes an.
+3. Danach baut `.github/workflows/pages.yml` die Projektseite (`docs/`)
+   zusammen mit der signierten Paketquelle (`/apt`, alle `.deb` aus den
+   Releases) und veröffentlicht beides auf GitHub Pages. Dafür braucht es das
+   Secret `APT_SIGNING_KEY` (privater Signierschlüssel) und unter
+   *Settings → Pages* die Quelle **GitHub Actions**.
 
 ## Rechte
 

@@ -31,8 +31,12 @@ build_deb() {
     work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
     stage "$work" "/usr/lib/$SLUG" /usr
     sed -i "1s|.*|#!/usr/bin/python3 -I|" "$work/usr/bin/$SLUG"
+    # Package source for updates via the update manager (Aktualisierungsverwaltung).
+    install -D -m 644 "$PKG/apt/cumulus-archive-keyring.gpg" "$work/usr/share/keyrings/$SLUG-archive-keyring.gpg"
+    install -D -m 644 "$PKG/apt/cumulus.list" "$work/etc/apt/sources.list.d/$SLUG.list"
     mkdir -p "$work/DEBIAN"
-    size=$(du -sk "$work/usr" | cut -f1)
+    echo "/etc/apt/sources.list.d/$SLUG.list" > "$work/DEBIAN/conffiles"
+    size=$(du -sk "$work/usr" "$work/etc" | awk '{s+=$1} END {print s}')
     cat > "$work/DEBIAN/control" <<CTRL
 Package: $SLUG
 Version: $VERSION
@@ -51,7 +55,7 @@ Description: $NAME - secure iCloud access for Linux
  user interface.
 CTRL
     find "$work" -type d -exec chmod 755 {} +
-    find "$work/usr" -type f ! -path "*/bin/*" -exec chmod 644 {} +
+    find "$work/usr" "$work/etc" -type f ! -path "*/bin/*" -exec chmod 644 {} +
     mkdir -p "$ROOT/dist"
     dpkg-deb --root-owner-group --build "$work" "$ROOT/dist/${SLUG}_${VERSION}_all.deb"
 }
