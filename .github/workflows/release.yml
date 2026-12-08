@@ -16,14 +16,18 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Abhängigkeiten
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-pytest python3-gi \
             gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-secret-1 xvfb xauth
       - name: Tests
-        run: xvfb-run -a /usr/bin/python3 -m pytest -q tests
+        run: |
+          # Ubuntu 24.04 sperrt unprivilegierte User-Namespaces; WebKit braucht
+          # sie für seine eigene Sandbox (bubblewrap). Nur auf dem Testrechner.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a /usr/bin/python3 -m pytest -v tests
       - name: Release-Notes vorhanden
         run: |
           VERSION=$(/usr/bin/python3 -I -c "import sys; sys.path.insert(0, '.'); from icloud_gnome.config import APP_VERSION; print(APP_VERSION)")
@@ -36,7 +40,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Version lesen
         id: v
         run: |
