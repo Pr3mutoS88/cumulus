@@ -56,12 +56,14 @@ EN: dict[str, str] = {
         "your Apple Account, password and verification code again.",
     "Abbrechen": "Cancel",
     "Beenden": "Quit",
-    "Cumulus anzeigen": "Show Cumulus",
+    "Kontofenster anzeigen": "Show account window",
+    "Fenster anzeigen": "Show window",
+    "Bei iCloud anmelden …": "Sign in to iCloud …",
     "Cumulus läuft im Hintergrund weiter": "Cumulus keeps running in the background",
-    "Über das Wolken-Symbol im Systembereich holst du das Fenster zurück. "
-    "Ganz beenden: Rechtsklick darauf, dann „Beenden“.":
-        "Click the cloud icon in the system tray to bring the window back. "
-        "To quit completely, right-click it and choose “Quit”.",
+    "Alles Wichtige findest du im Menü des Wolken-Symbols im Systembereich. "
+    "Ganz beenden: dort „Beenden“ wählen.":
+        "Everything you need is in the menu of the cloud icon in the system tray. "
+        "To quit completely, choose “Quit” there.",
     "Hauptmenü": "Main menu",
     "Inoffizielles Projekt. Steht in keiner Verbindung zu Apple Inc. "
     "iCloud und Apple sind Marken von Apple Inc.":
