@@ -20,11 +20,12 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Soup", "3.0")
-from gi.repository import Adw, GLib, Gtk, Soup  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk, Soup  # noqa: E402
 
 from . import cookies as ck  # noqa: E402
 from .config import HOME_URL  # noqa: E402
 from .i18n import _  # noqa: E402
+from .netsec import is_apple_blob  # noqa: E402
 from .webview import AppleWebWindow, host_allowed  # noqa: E402
 
 ClosedCallback = Callable[[list[ck.StoredCookie]], None]
@@ -37,6 +38,14 @@ def to_soup_cookie(c: ck.StoredCookie) -> Soup.Cookie:
     if c.expires is not None:
         cookie.set_expires(GLib.DateTime.new_from_unix_utc(int(c.expires)))
     return cookie
+
+
+def download_folder() -> str:
+    """The user's Downloads folder (created if missing)."""
+    folder = (GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+              or os.path.join(GLib.get_home_dir(), "Downloads"))
+    os.makedirs(folder, exist_ok=True)
+    return folder
 
 
 def safe_filename(name: str) -> str:
@@ -94,9 +103,13 @@ class ICloudWindow(AppleWebWindow):
         for c in self._cookies:
             manager.add_cookie(to_soup_cookie(c), None, added)
 
+    def _extra_navigation_allowed(self, uri: str) -> bool:
+        # Downloads that icloud.com prepares in the page (photos, files).
+        return is_apple_blob(uri)
+
     def _open_new_window(self, uri: str) -> None:
-        # iCloud apps open in this window, where the session is.
-        if host_allowed(uri):
+        # iCloud apps and downloads open in this window, where the session is.
+        if host_allowed(uri) or is_apple_blob(uri):
             self._view.load_uri(uri)
 
     def _on_close_request(self, *args) -> bool:
@@ -122,7 +135,9 @@ class ICloudWindow(AppleWebWindow):
     # -- downloads -----------------------------------------------------------
 
     def _on_response(self, decision) -> bool:
-        if not decision.is_mime_type_supported():
+        headers = decision.get_response().get_http_headers()
+        disposition = (headers.get_one("Content-Disposition") or "") if headers else ""
+        if not decision.is_mime_type_supported() or disposition.lower().startswith("attachment"):
             decision.download()
             return True
         return False
@@ -133,10 +148,8 @@ class ICloudWindow(AppleWebWindow):
         download.connect("failed", self._on_download_failed)
 
     def _on_decide_destination(self, download, suggested: str) -> bool:
-        folder = (GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
-                  or GLib.get_home_dir())
         download.set_allow_overwrite(False)
-        download.set_destination(unique_path(folder, safe_filename(suggested)))
+        download.set_destination(unique_path(download_folder(), safe_filename(suggested)))
         return True
 
     def _on_download_finished(self, download) -> None:
@@ -145,9 +158,12 @@ class ICloudWindow(AppleWebWindow):
             return
         path = download.get_destination()
         if path and os.path.exists(path):
-            self.toasts.add_toast(Adw.Toast(
+            toast = Adw.Toast(
                 title=_("Gespeichert in Downloads: {name}").format(name=os.path.basename(path)),
-                timeout=5))
+                button_label=_("Ordner öffnen"), timeout=8)
+            toast.connect("button-clicked", lambda *_: Gtk.FileLauncher.new(
+                Gio.File.new_for_path(path)).open_containing_folder(self, None, None, None))
+            self.toasts.add_toast(toast)
 
     def _on_download_failed(self, download, error) -> None:
         self._failed.add(id(download))

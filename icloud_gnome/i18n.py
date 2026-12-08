@@ -90,6 +90,7 @@ EN: dict[str, str] = {
     "Zur iCloud-Startseite": "Go to the iCloud start page",
     "Seite neu laden": "Reload page",
     "Gespeichert in Downloads: {name}": "Saved in Downloads: {name}",
+    "Ordner öffnen": "Open folder",
     "Download fehlgeschlagen: {error}": "Download failed: {error}",
     # client.py, keyring.py, netsec.py
     "Netzwerkfehler: {reason}": "Network error: {reason}",
