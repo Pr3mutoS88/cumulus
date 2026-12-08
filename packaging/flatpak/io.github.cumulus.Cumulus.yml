@@ -7,7 +7,8 @@ runtime-version: '50'
 sdk: org.gnome.Sdk
 command: cumulus
 finish-args:
-  # Sandbox: nur Netz, Fenster und Grafik. Kein Zugriff auf Dateien, keine
+  # Sandbox: nur Netz, Fenster und Grafik, dazu der Ordner „Downloads“ für
+  # Downloads aus dem iCloud-Fenster. Sonst kein Zugriff auf Dateien, keine
   # fremden D-Bus-Dienste. Ohne --talk-name=org.freedesktop.secrets speichert
   # libsecret die Sitzung verschlüsselt im App-eigenen Bereich (Secret-Portal),
   # sodass die App die übrigen Schlüsselbund-Einträge nicht lesen kann und
@@ -17,6 +18,7 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
+  - --filesystem=xdg-download
 modules:
   - name: cumulus
     buildsystem: simple

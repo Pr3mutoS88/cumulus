@@ -12,10 +12,12 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from . import keyring  # noqa: E402
+from . import cookies as ck  # noqa: E402
 from .client import ICloudClient, SessionExpired  # noqa: E402
 from .config import APP_ID, APP_NAME, APP_VERSION, AUTHOR, COPYRIGHT_YEAR, ISSUE_URL, WEBSITE  # noqa: E402
 from .i18n import _  # noqa: E402
-from .login import LoginWindow  # noqa: E402
+from .icloud_window import ICloudWindow  # noqa: E402
+from .login import SESSION_COOKIE, LoginWindow  # noqa: E402
 
 
 def run_in_thread(work: Callable[[], Any], done: Callable[[Any, Exception | None], None]) -> None:
@@ -33,22 +35,31 @@ def run_in_thread(work: Callable[[], Any], done: Callable[[Any, Exception | None
 
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application) -> None:
-        super().__init__(application=app, title=APP_NAME, default_width=480, default_height=560)
+        super().__init__(application=app, title=APP_NAME, default_width=480, default_height=600)
         self.client: ICloudClient | None = None
+        self._web: ICloudWindow | None = None
 
         self._toast = Adw.ToastOverlay()
         self._stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self._toast.set_child(self._stack)
 
+        # Signing out is never a bare icon next to the window buttons: it has
+        # a written label (in the menu and on the account page) and asks first.
+        self._logout_action = Gio.SimpleAction.new("logout", None)
+        self._logout_action.connect("activate", lambda *_: self._confirm_logout())
+        self._logout_action.set_enabled(False)
+        self.add_action(self._logout_action)
+
         header = Adw.HeaderBar()
-        self._logout_btn = Gtk.Button(icon_name="system-log-out-symbolic",
-                                      tooltip_text=_("Abmelden"), visible=False)
-        self._logout_btn.connect("clicked", self._on_logout)
         menu = Gio.Menu()
-        menu.append(_("Über Cumulus"), "app.about")
+        account = Gio.Menu()
+        account.append(_("Abmelden …"), "win.logout")
+        menu.append_section(None, account)
+        info = Gio.Menu()
+        info.append(_("Über Cumulus"), "app.about")
+        menu.append_section(None, info)
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
                                        tooltip_text=_("Hauptmenü"), primary=True))
-        header.pack_end(self._logout_btn)
         toolbar = Adw.ToolbarView(content=self._toast)
         toolbar.add_top_bar(header)
         self.set_content(toolbar)
@@ -87,7 +98,10 @@ class MainWindow(Adw.ApplicationWindow):
         self._stack.add_named(box, "busy")
 
     def _build_account_page(self) -> None:
-        group = Adw.PreferencesGroup(title=_("iCloud-Konto"))
+        group = Adw.PreferencesGroup(
+            title=_("iCloud-Konto"),
+            description=_("Du bist angemeldet. Mail, Fotos, iCloud Drive und die "
+                          "anderen Apps öffnest du mit „iCloud öffnen“."))
         self._row_name = Adw.ActionRow(title=_("Name"))
         self._row_id = Adw.ActionRow(title=_("Apple-ID"))
         self._row_photos = Adw.ActionRow(title=_("Fotos"), subtitle="…")
@@ -95,12 +109,27 @@ class MainWindow(Adw.ApplicationWindow):
         for r in (self._row_name, self._row_id, self._row_photos, self._row_contacts):
             r.add_css_class("property")
             group.add(r)
-        refresh = Gtk.Button(label=_("Neu laden"), halign=Gtk.Align.CENTER, margin_top=12)
+        open_btn = Gtk.Button(label=_("iCloud öffnen"), halign=Gtk.Align.CENTER, margin_top=12,
+                              tooltip_text=_("icloud.com mit deiner Anmeldung in einem "
+                                             "eigenen Fenster öffnen"))
+        open_btn.add_css_class("pill")
+        open_btn.add_css_class("suggested-action")
+        open_btn.connect("clicked", lambda *_: self._open_icloud())
+        refresh = Gtk.Button(label=_("Neu laden"), halign=Gtk.Align.CENTER,
+                             tooltip_text=_("Anzahl der Fotos und Kontakte neu abfragen"))
         refresh.add_css_class("pill")
         refresh.connect("clicked", lambda *_: self._load_counts())
+        logout = Gtk.Button(label=_("Abmelden …"), halign=Gtk.Align.CENTER, margin_top=6,
+                            action_name="win.logout",
+                            tooltip_text=_("Von iCloud abmelden und die gespeicherte "
+                                           "Sitzung löschen"))
+        logout.add_css_class("flat")
+        logout.add_css_class("error")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.append(group)
+        box.append(open_btn)
         box.append(refresh)
+        box.append(logout)
         clamp = Adw.Clamp(child=box, maximum_size=520, margin_top=24, margin_bottom=24,
                           margin_start=12, margin_end=12)
         self._stack.add_named(Gtk.ScrolledWindow(child=clamp), "account")
@@ -109,7 +138,7 @@ class MainWindow(Adw.ApplicationWindow):
         if busy_text:
             self._busy_label.set_label(busy_text)
         self._stack.set_visible_child_name(name)
-        self._logout_btn.set_visible(name == "account")
+        self._logout_action.set_enabled(name == "account")
 
     def _toast_msg(self, text: str) -> None:
         self._toast.add_toast(Adw.Toast(title=text, timeout=5))
@@ -201,9 +230,72 @@ class MainWindow(Adw.ApplicationWindow):
         run_in_thread(client.contact_count,
                       report(self._row_contacts, lambda n: _("{n} Kontakte").format(n=f"{n:n}")))
 
-    def _on_logout(self, *_args) -> None:
+    # -- iCloud window ---------------------------------------------------------
+
+    def _open_icloud(self) -> None:
+        if self._web is not None:
+            self._web.present()
+            return
         client = self.client
-        self._show("busy", _("Abmelden …"))
+        if client is None:
+            return
+        cookies = ck.dump_jar(client.jar)
+
+        def closed(new_cookies):
+            if self._web is web:
+                self._web = None
+            if self.client is not client:
+                return  # signed out or signed in again meanwhile
+            if any(c.name == SESSION_COOKIE for c in new_cookies):
+                # Apple may have renewed the session in the web view: keep it.
+                for c in new_cookies:
+                    client.jar.set_cookie(c.to_jar_cookie())
+                try:
+                    keyring.save_session(client.export_session())
+                except Exception:  # noqa: BLE001 - old copy still valid
+                    pass
+            # Signed out on icloud.com? Then this check notices it.
+            self._load_counts()
+
+        web = ICloudWindow(self.get_application(), cookies, closed)
+        self._web = web
+        web.present()
+
+    def _close_icloud(self) -> None:
+        web, self._web = self._web, None
+        if web is not None:
+            web.close()
+
+    # -- sign out ----------------------------------------------------------------
+
+    def _confirm_logout(self) -> None:
+        heading = _("Von iCloud abmelden?")
+        body = _("Die gespeicherte Sitzung wird gelöscht. Zum nächsten Anmelden "
+                 "brauchst du wieder Apple-ID, Passwort und den Bestätigungscode.")
+
+        def answered(response: str) -> None:
+            if response == "logout":
+                self._on_logout()
+
+        if hasattr(Adw, "AlertDialog"):  # libadwaita >= 1.5
+            dialog = Adw.AlertDialog(heading=heading, body=body)
+        else:
+            dialog = Adw.MessageDialog(transient_for=self, modal=True, heading=heading, body=body)
+        dialog.add_response("cancel", _("Abbrechen"))
+        dialog.add_response("logout", _("Abmelden"))
+        dialog.set_response_appearance("logout", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+        dialog.connect("response", lambda _d, r: answered(r))
+        if hasattr(Adw, "AlertDialog"):
+            dialog.present(self)
+        else:
+            dialog.present()
+
+    def _on_logout(self, *_args) -> None:
+        self._close_icloud()
+        client = self.client
+        self._show("busy", _("Wird abgemeldet …"))
 
         def work():
             if client:
@@ -222,6 +314,7 @@ class MainWindow(Adw.ApplicationWindow):
         if self.client is None:
             return  # both counters may report the expiry
         self.client = None
+        self._close_icloud()
         run_in_thread(keyring.clear_session, lambda *_: None)
         self._show("login")
 
@@ -264,7 +357,8 @@ class Application(Adw.Application):
             Adw.AboutWindow(transient_for=parent, modal=True, **props).present()
 
     def do_activate(self) -> None:
-        win = self.props.active_window or MainWindow(self)
+        win = next((w for w in self.get_windows() if isinstance(w, MainWindow)), None)
+        win = win or MainWindow(self)
         win.present()
 
 

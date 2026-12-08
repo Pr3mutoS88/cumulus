@@ -20,6 +20,11 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
+        <p>New "Open iCloud" button: icloud.com (Mail, Photos, iCloud Drive and more) in its own window, signed in with the saved session. Signing out now has a written label and asks for confirmation.</p>
+      </description>
+    </release>
+    <release version="0.2.2" date="2026-12-08">
+      <description>
         <p>No open-source license any more: all rights reserved.</p>
       </description>
     </release>
