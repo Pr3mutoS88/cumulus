@@ -13,7 +13,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from . import keyring  # noqa: E402
 from .client import ICloudClient, SessionExpired  # noqa: E402
-from .config import APP_ID, APP_NAME  # noqa: E402
+from .config import APP_ID, APP_NAME, APP_VERSION, AUTHOR, COPYRIGHT_YEAR, ISSUE_URL, WEBSITE  # noqa: E402
 from .i18n import _  # noqa: E402
 from .login import LoginWindow  # noqa: E402
 
@@ -44,6 +44,10 @@ class MainWindow(Adw.ApplicationWindow):
         self._logout_btn = Gtk.Button(icon_name="system-log-out-symbolic",
                                       tooltip_text=_("Abmelden"), visible=False)
         self._logout_btn.connect("clicked", self._on_logout)
+        menu = Gio.Menu()
+        menu.append(_("Über Cumulus"), "app.about")
+        header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
+                                       tooltip_text=_("Hauptmenü"), primary=True))
         header.pack_end(self._logout_btn)
         toolbar = Adw.ToolbarView(content=self._toast)
         toolbar.add_top_bar(header)
@@ -222,6 +226,12 @@ class MainWindow(Adw.ApplicationWindow):
         self._show("login")
 
 
+def license_notice() -> str:
+    """The copyright and license line, the same as in README and on the website."""
+    return _("Copyright © {year} {author}. Veröffentlicht unter der MIT-Lizenz.").format(
+        year=COPYRIGHT_YEAR, author=AUTHOR)
+
+
 class Application(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
@@ -229,6 +239,29 @@ class Application(Adw.Application):
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         Gtk.Window.set_default_icon_name(APP_ID)
+        about = Gio.SimpleAction.new("about", None)
+        about.connect("activate", lambda *_: self._show_about())
+        self.add_action(about)
+
+    def _show_about(self) -> None:
+        props = dict(
+            application_name=APP_NAME,
+            application_icon=APP_ID,
+            version=APP_VERSION,
+            developer_name=AUTHOR,
+            developers=[AUTHOR],
+            copyright=license_notice(),
+            license_type=Gtk.License.MIT_X11,
+            website=WEBSITE,
+            issue_url=ISSUE_URL,
+            comments=_("Inoffizielles Projekt. Steht in keiner Verbindung zu Apple Inc. "
+                       "iCloud und Apple sind Marken von Apple Inc."),
+        )
+        parent = self.props.active_window
+        if hasattr(Adw, "AboutDialog"):  # libadwaita >= 1.5
+            Adw.AboutDialog(**props).present(parent)
+        else:
+            Adw.AboutWindow(transient_for=parent, modal=True, **props).present()
 
     def do_activate(self) -> None:
         win = self.props.active_window or MainWindow(self)

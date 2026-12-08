@@ -2,7 +2,11 @@
 APP_ID = "io.github.cumulus.Cumulus"
 APP_NAME = "Cumulus"
 APP_SLUG = "cumulus"  # package, command and folder name
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.2.1"
+AUTHOR = "Maximilian Baumbach"
+COPYRIGHT_YEAR = "2026"
+WEBSITE = "https://pr3mutos88.github.io/cumulus/"
+ISSUE_URL = "https://github.com/Pr3mutoS88/cumulus/issues"
 
 HOME_URL = "https://www.icloud.com"
 SETUP_URL = "https://setup.icloud.com/setup/ws/1"

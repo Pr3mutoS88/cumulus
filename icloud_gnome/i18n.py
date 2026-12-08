@@ -37,6 +37,14 @@ EN: dict[str, str] = {
     "Abmelden …": "Signing out …",
     "Sitzung konnte nicht vollständig gelöscht werden: {error}":
         "Session could not be fully removed: {error}",
+    "Über Cumulus": "About Cumulus",
+    "Hauptmenü": "Main menu",
+    "Inoffizielles Projekt. Steht in keiner Verbindung zu Apple Inc. "
+    "iCloud und Apple sind Marken von Apple Inc.":
+        "Unofficial project. Not affiliated with Apple Inc. "
+        "iCloud and Apple are trademarks of Apple Inc.",
+    "Copyright © {year} {author}. Veröffentlicht unter der MIT-Lizenz.":
+        "Copyright © {year} {author}. Released under the MIT License.",
     # login.py
     "Bei Apple anmelden": "Sign in with Apple",
     "Schutzfilter konnte nicht aktiviert werden": "Protection filter could not be enabled",
