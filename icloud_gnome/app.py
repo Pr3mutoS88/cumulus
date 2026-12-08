@@ -18,6 +18,7 @@ from .config import APP_ID, APP_NAME, APP_VERSION, AUTHOR, COPYRIGHT_YEAR, ISSUE
 from .i18n import _  # noqa: E402
 from .icloud_window import ICloudWindow  # noqa: E402
 from .login import SESSION_COOKIE, LoginWindow  # noqa: E402
+from .tray import MenuItem, Tray, icon_files  # noqa: E402
 
 
 def run_in_thread(work: Callable[[], Any], done: Callable[[Any, Exception | None], None]) -> None:
@@ -57,12 +58,15 @@ class MainWindow(Adw.ApplicationWindow):
         menu.append_section(None, account)
         info = Gio.Menu()
         info.append(_("Über Cumulus"), "app.about")
+        info.append(_("Beenden"), "app.quit")
         menu.append_section(None, info)
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
                                        tooltip_text=_("Hauptmenü"), primary=True))
         toolbar = Adw.ToolbarView(content=self._toast)
         toolbar.add_top_bar(header)
         self.set_content(toolbar)
+
+        self.connect("close-request", self._on_close_request)
 
         self._build_login_page()
         self._build_busy_page()
@@ -139,6 +143,26 @@ class MainWindow(Adw.ApplicationWindow):
             self._busy_label.set_label(busy_text)
         self._stack.set_visible_child_name(name)
         self._logout_action.set_enabled(name == "account")
+        app = self.get_application()
+        if isinstance(app, Application):
+            app.update_tray(signed_in=name == "account")
+
+    # -- tray ------------------------------------------------------------------
+
+    def _on_close_request(self, *_args) -> bool:
+        """With a tray icon, closing only hides the window; the app keeps running."""
+        app = self.get_application()
+        if not (isinstance(app, Application) and app.tray_available):
+            return False
+        self.set_visible(False)
+        app.notify_hidden_once()
+        return True
+
+    def toggle(self) -> None:
+        if self.get_visible():
+            self.close()
+        else:
+            self.present()
 
     def _toast_msg(self, text: str) -> None:
         self._toast.add_toast(Adw.Toast(title=text, timeout=5))
@@ -332,9 +356,71 @@ class Application(Adw.Application):
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         Gtk.Window.set_default_icon_name(APP_ID)
-        about = Gio.SimpleAction.new("about", None)
-        about.connect("activate", lambda *_: self._show_about())
-        self.add_action(about)
+        for name, callback in (("about", self._show_about), ("quit", self._quit),
+                               ("show", self._show_main), ("open-icloud", self._open_icloud)):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda *_a, cb=callback: cb())
+            self.add_action(action)
+        self.set_accels_for_action("app.quit", ["<Control>q"])
+
+        self._hidden_notice_sent = False
+        self._signed_in = False
+        self._tray = Tray(APP_ID, APP_NAME, APP_ID, icon_files(APP_ID),
+                          on_activate=lambda: self._main_window().toggle(),
+                          items=self._tray_items())
+        self._tray.start(self._on_tray_available)
+
+    # -- tray ------------------------------------------------------------------
+
+    @property
+    def tray_available(self) -> bool:
+        return self._tray.available
+
+    def _tray_items(self) -> list[MenuItem]:
+        return [
+            MenuItem(_("Cumulus anzeigen"), self._show_main),
+            MenuItem(_("iCloud öffnen"), self._open_icloud, enabled=self._signed_in),
+            MenuItem(separator=True),
+            MenuItem(_("Beenden"), self._quit),
+        ]
+
+    def update_tray(self, signed_in: bool) -> None:
+        if signed_in != self._signed_in:
+            self._signed_in = signed_in
+            self._tray.set_items(self._tray_items())
+
+    def _on_tray_available(self, available: bool) -> None:
+        # Tray host gone (e.g. panel restarted without tray): never leave the
+        # app running with no way back to it.
+        if not available:
+            win = self._main_window()
+            if not win.get_visible():
+                win.present()
+
+    def notify_hidden_once(self) -> None:
+        if self._hidden_notice_sent:
+            return
+        self._hidden_notice_sent = True
+        note = Gio.Notification.new(_("Cumulus läuft im Hintergrund weiter"))
+        note.set_body(_("Über das Wolken-Symbol im Systembereich holst du das Fenster "
+                        "zurück. Ganz beenden: Rechtsklick darauf, dann „Beenden“."))
+        self.send_notification("hidden", note)
+
+    def _main_window(self) -> "MainWindow":
+        win = next((w for w in self.get_windows() if isinstance(w, MainWindow)), None)
+        return win or MainWindow(self)
+
+    def _show_main(self) -> None:
+        self._main_window().present()
+
+    def _open_icloud(self) -> None:
+        self._main_window()._open_icloud()
+
+    def _quit(self) -> None:
+        self._tray.stop()
+        for w in list(self.get_windows()):
+            w.destroy()
+        self.quit()
 
     def _show_about(self) -> None:
         props = dict(
@@ -357,9 +443,7 @@ class Application(Adw.Application):
             Adw.AboutWindow(transient_for=parent, modal=True, **props).present()
 
     def do_activate(self) -> None:
-        win = next((w for w in self.get_windows() if isinstance(w, MainWindow)), None)
-        win = win or MainWindow(self)
-        win.present()
+        self._main_window().present()
 
 
 def main(argv: list[str] | None = None) -> int:

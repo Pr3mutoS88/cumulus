@@ -1,0 +1,116 @@
+"""Tray icon over a private D-Bus session with a fake tray host.
+
+Run with:  dbus-run-session python3 -m pytest tests/test_tray.py
+Skipped without a session bus.
+"""
+
+import os
+
+import pytest
+
+gi = pytest.importorskip("gi")
+from gi.repository import Gio, GLib  # noqa: E402
+
+from icloud_gnome import tray  # noqa: E402
+
+if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+    pytest.skip("kein Session-Bus", allow_module_level=True)
+
+WATCHER_XML = """
+<node><interface name="org.kde.StatusNotifierWatcher">
+  <method name="RegisterStatusNotifierItem"><arg name="service" type="s" direction="in"/></method>
+</interface></node>"""
+
+
+def spin(cond, timeout=3.0):
+    ctx = GLib.MainContext.default()
+    end = GLib.get_monotonic_time() + int(timeout * 1e6)
+    while not cond() and GLib.get_monotonic_time() < end:
+        ctx.iteration(False)
+    return cond()
+
+
+@pytest.fixture
+def host():
+    conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    registered = []
+
+    def call(_c, sender, _p, _i, method, params, inv):
+        registered.append(params.unpack()[0])
+        inv.return_value(None)
+
+    info = Gio.DBusNodeInfo.new_for_xml(WATCHER_XML).interfaces[0]
+    reg = conn.register_object(tray.WATCHER_PATH, info, call, None, None)
+    own = Gio.bus_own_name_on_connection(conn, tray.WATCHER_NAME, Gio.BusNameOwnerFlags.NONE,
+                                         None, None)
+    yield conn, registered
+    Gio.bus_unown_name(own)
+    conn.unregister_object(reg)
+
+
+def test_register_menu_and_click(host):
+    conn, registered = host
+    clicks, activated, states = [], [], []
+    t = tray.Tray("io.example.App", "App", "io.example.App", [],
+                  on_activate=lambda: activated.append(1),
+                  items=[tray.MenuItem("Zeigen", lambda: clicks.append("show")),
+                         tray.MenuItem("Aus", lambda: clicks.append("off"), enabled=False),
+                         tray.MenuItem(separator=True),
+                         tray.MenuItem("Beenden", lambda: clicks.append("quit"))])
+    t.start(states.append)
+    try:
+        assert spin(lambda: t.available)
+        assert registered == [t._bus_name]
+
+        def call(path, iface, method, args, reply):
+            # Asynchronous, so this process can answer its own call meanwhile.
+            box = []
+            conn.call(t._bus_name, path, iface, method, args, GLib.VariantType(reply),
+                      Gio.DBusCallFlags.NONE, 2000, None,
+                      lambda c, r: box.append(c.call_finish(r)))
+            assert spin(lambda: box)
+            return box[0].unpack()
+
+        rev, (root, props, children) = call(tray.MENU_PATH, "com.canonical.dbusmenu", "GetLayout",
+                                            GLib.Variant("(iias)", (0, -1, [])), "(u(ia{sv}av))")
+        assert root == 0 and props["children-display"] == "submenu"
+        assert [c[1].get("label") for c in children] == ["Zeigen", "Aus", None, "Beenden"]
+        assert children[2][1]["type"] == "separator"
+
+        for item_id in (1, 2, 4):
+            call(tray.MENU_PATH, "com.canonical.dbusmenu", "Event",
+                 GLib.Variant("(isvu)", (item_id, "clicked", GLib.Variant("s", ""), 0)), "()")
+        call(tray.ITEM_PATH, "org.kde.StatusNotifierItem", "Activate",
+             GLib.Variant("(ii)", (0, 0)), "()")
+        assert spin(lambda: len(clicks) == 2 and activated)
+        assert clicks == ["show", "quit"]  # disabled item ignored
+
+        (menu,) = call(tray.ITEM_PATH, "org.freedesktop.DBus.Properties", "Get",
+                       GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", "Menu")), "(v)")
+        assert menu == tray.MENU_PATH
+
+        t.set_items([tray.MenuItem("Neu", None)])
+        rev2, (_r, _p, children) = call(tray.MENU_PATH, "com.canonical.dbusmenu", "GetLayout",
+                                        GLib.Variant("(iias)", (0, -1, [])), "(u(ia{sv}av))")
+        assert rev2 > rev and children[0][1]["label"] == "Neu"
+    finally:
+        t.stop()
+    assert states == [True, False]
+
+
+def test_no_tray_host():
+    t = tray.Tray("io.example.App", "App", "x", [], lambda: None, [])
+    t.start()
+    spin(lambda: False, 0.5)
+    assert not t.available
+    t.stop()
+
+
+def test_pixmap_is_argb():
+    import pathlib
+    png = pathlib.Path(__file__).resolve().parent.parent / "packaging/icons/hicolor/32x32/apps/app.png"
+    pix = tray.argb_pixmaps([str(png)])
+    if not pix:
+        pytest.skip("GdkPixbuf fehlt")
+    w, h, data = pix[0]
+    assert (w, h) == (32, 32) and len(data) == 32 * 32 * 4
