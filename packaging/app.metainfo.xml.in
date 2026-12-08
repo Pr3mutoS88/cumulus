@@ -20,6 +20,11 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
+        <p>Cumulus now lives in the tray: it starts without a window when the saved session works, and the tray menu shows the account (name, Apple Account, photos, contacts) and offers Open iCloud, Reload, Show account window, About, Sign out and Quit. The window only appears when it is needed, for example to sign in.</p>
+      </description>
+    </release>
+    <release version="0.4.0" date="2026-12-08">
+      <description>
         <p>Tray icon: closing the window keeps Cumulus running in the background. Left-click the icon to show the window; its menu offers Show Cumulus, Open iCloud and Quit.</p>
       </description>
     </release>

@@ -35,9 +35,12 @@ def run_in_thread(work: Callable[[], Any], done: Callable[[Any, Exception | None
 
 
 class MainWindow(Adw.ApplicationWindow):
-    def __init__(self, app: Adw.Application) -> None:
+    def __init__(self, app: Adw.Application, start_hidden: bool = False) -> None:
         super().__init__(application=app, title=APP_NAME, default_width=480, default_height=600)
         self.client: ICloudClient | None = None
+        # Started hidden: the window only shows up if it is needed (sign-in,
+        # error, no tray). Otherwise Cumulus lives in the tray.
+        self._start_hidden = start_hidden
         self._web: ICloudWindow | None = None
 
         self._toast = Adw.ToastOverlay()
@@ -111,6 +114,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._row_photos = Adw.ActionRow(title=_("Fotos"), subtitle="…")
         self._row_contacts = Adw.ActionRow(title=_("Kontakte"), subtitle="…")
         for r in (self._row_name, self._row_id, self._row_photos, self._row_contacts):
+            r.connect("notify::subtitle", self._refresh_tray)
             r.add_css_class("property")
             group.add(r)
         open_btn = Gtk.Button(label=_("iCloud öffnen"), halign=Gtk.Align.CENTER, margin_top=12,
@@ -143,9 +147,32 @@ class MainWindow(Adw.ApplicationWindow):
             self._busy_label.set_label(busy_text)
         self._stack.set_visible_child_name(name)
         self._logout_action.set_enabled(name == "account")
+        self._refresh_tray()
+
+    def _refresh_tray(self, *_args) -> None:
         app = self.get_application()
         if isinstance(app, Application):
-            app.update_tray(signed_in=name == "account")
+            app.refresh_tray()
+
+    def tray_info(self) -> tuple[bool, list[str]]:
+        """Signed in?, and the account lines for the tray menu."""
+        signed_in = self._stack.get_visible_child_name() == "account"
+        rows = (self._row_name, self._row_id, self._row_photos, self._row_contacts)
+        return signed_in, [r.get_subtitle() or "" for r in rows]
+
+    def _first_result(self, needs_window: bool) -> None:
+        """After the start-up check: show the window only when it is needed."""
+        if not self._start_hidden:
+            return
+        self._start_hidden = False
+        app = self.get_application()
+        tray = lambda: isinstance(app, Application) and app.tray_available  # noqa: E731
+        if needs_window:
+            self.present()
+        elif not tray():
+            # The tray host may still be answering: give it a moment, then
+            # show the window if there is still no tray to live in.
+            GLib.timeout_add(2000, lambda: (None if tray() else self.present(), False)[1])
 
     # -- tray ------------------------------------------------------------------
 
@@ -191,8 +218,17 @@ class MainWindow(Adw.ApplicationWindow):
                 self._show("login")
             else:
                 self._set_client(client)
+            self._first_result(needs_window=client is None or error is not None)
 
         run_in_thread(work, done)
+
+    def start_login(self) -> None:
+        self.present()
+        self._on_login_clicked()
+
+    def confirm_logout(self) -> None:
+        self.present()
+        self._confirm_logout()
 
     def _on_login_clicked(self, *_args) -> None:
         LoginWindow(self, self._on_login_success).present()
@@ -364,10 +400,10 @@ class Application(Adw.Application):
         self.set_accels_for_action("app.quit", ["<Control>q"])
 
         self._hidden_notice_sent = False
-        self._signed_in = False
+        self._tray_state: tuple | None = None
         self._tray = Tray(APP_ID, APP_NAME, APP_ID, icon_files(APP_ID),
                           on_activate=lambda: self._main_window().toggle(),
-                          items=self._tray_items())
+                          items=[])
         self._tray.start(self._on_tray_available)
 
     # -- tray ------------------------------------------------------------------
@@ -376,18 +412,39 @@ class Application(Adw.Application):
     def tray_available(self) -> bool:
         return self._tray.available
 
-    def _tray_items(self) -> list[MenuItem]:
-        return [
-            MenuItem(_("Cumulus anzeigen"), self._show_main),
-            MenuItem(_("iCloud öffnen"), self._open_icloud, enabled=self._signed_in),
-            MenuItem(separator=True),
-            MenuItem(_("Beenden"), self._quit),
-        ]
+    def _tray_items(self, signed_in: bool, lines: list[str]) -> list[MenuItem]:
+        """Everything the account window offers, right in the tray menu."""
+        win = self._main_window
+        if signed_in:
+            name, apple_id, photos, contacts = lines
+            items = [MenuItem(text, enabled=False) for text in (name, apple_id, photos, contacts)
+                     if text and text != "–"]
+            items += [
+                MenuItem(separator=True),
+                MenuItem(_("iCloud öffnen"), self._open_icloud),
+                MenuItem(_("Neu laden"), lambda: win()._load_counts()),
+                MenuItem(_("Kontofenster anzeigen"), self._show_main),
+                MenuItem(separator=True),
+                MenuItem(_("Über Cumulus"), self._show_about),
+                MenuItem(_("Abmelden …"), lambda: win().confirm_logout()),
+            ]
+        else:
+            items = [
+                MenuItem(_("Bei iCloud anmelden …"), lambda: win().start_login()),
+                MenuItem(_("Fenster anzeigen"), self._show_main),
+                MenuItem(separator=True),
+                MenuItem(_("Über Cumulus"), self._show_about),
+            ]
+        return items + [MenuItem(_("Beenden"), self._quit)]
 
-    def update_tray(self, signed_in: bool) -> None:
-        if signed_in != self._signed_in:
-            self._signed_in = signed_in
-            self._tray.set_items(self._tray_items())
+    def refresh_tray(self) -> None:
+        win = next((w for w in self.get_windows() if isinstance(w, MainWindow)), None)
+        state = win.tray_info() if win else (False, [])
+        signed_in, lines = state
+        key = (signed_in, tuple(lines))
+        if key != self._tray_state:
+            self._tray_state = key
+            self._tray.set_items(self._tray_items(signed_in, lines))
 
     def _on_tray_available(self, available: bool) -> None:
         # Tray host gone (e.g. panel restarted without tray): never leave the
@@ -402,8 +459,8 @@ class Application(Adw.Application):
             return
         self._hidden_notice_sent = True
         note = Gio.Notification.new(_("Cumulus läuft im Hintergrund weiter"))
-        note.set_body(_("Über das Wolken-Symbol im Systembereich holst du das Fenster "
-                        "zurück. Ganz beenden: Rechtsklick darauf, dann „Beenden“."))
+        note.set_body(_("Alles Wichtige findest du im Menü des Wolken-Symbols im "
+                        "Systembereich. Ganz beenden: dort „Beenden“ wählen."))
         self.send_notification("hidden", note)
 
     def _main_window(self) -> "MainWindow":
@@ -437,13 +494,20 @@ class Application(Adw.Application):
                        "iCloud und Apple sind Marken von Apple Inc."),
         )
         parent = self.props.active_window
+        if parent is not None and not parent.get_visible():
+            parent = None  # opened from the tray: its own window
         if hasattr(Adw, "AboutDialog"):  # libadwaita >= 1.5
             Adw.AboutDialog(**props).present(parent)
         else:
             Adw.AboutWindow(transient_for=parent, modal=True, **props).present()
 
     def do_activate(self) -> None:
-        self._main_window().present()
+        win = next((w for w in self.get_windows() if isinstance(w, MainWindow)), None)
+        if win is None:
+            # First start: stay in the tray if the saved session works.
+            MainWindow(self, start_hidden=True)
+        else:
+            win.present()
 
 
 def main(argv: list[str] | None = None) -> int:
