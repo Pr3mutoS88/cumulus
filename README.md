@@ -59,7 +59,7 @@ Systemsprache: Deutsch, wenn sie Deutsch ist, sonst Englisch. Zum Ausprobieren:
 ## Installation als Paket (Linux Mint 22, Ubuntu 24.04, Debian 13)
 
 ```sh
-sudo apt install ./cumulus_0.5.0_all.deb
+sudo apt install ./cumulus_0.5.1_all.deb
 ```
 
 Die fertige `.deb` gibt es unter **Releases** auf GitHub.
