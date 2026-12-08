@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>@ID@</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>LicenseRef-proprietary</project_license>
   <name>@NAME@</name>
   <summary>Secure iCloud access for Linux</summary>
   <summary xml:lang="de">Sicherer iCloud-Zugang für Linux</summary>
@@ -20,7 +20,12 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
-        <p>About window with version, copyright and license.</p>
+        <p>No open-source license any more: all rights reserved.</p>
+      </description>
+    </release>
+    <release version="0.2.1" date="2026-12-08">
+      <description>
+        <p>About window with version and copyright.</p>
       </description>
     </release>
     <release version="0.2.0" date="2026-12-08">

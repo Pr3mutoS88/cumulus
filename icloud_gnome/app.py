@@ -227,8 +227,8 @@ class MainWindow(Adw.ApplicationWindow):
 
 
 def license_notice() -> str:
-    """The copyright and license line, the same as in README and on the website."""
-    return _("Copyright © {year} {author}. Veröffentlicht unter der MIT-Lizenz.").format(
+    """The copyright line, the same as in README and on the website."""
+    return _("Copyright © {year} {author}. Alle Rechte vorbehalten.").format(
         year=COPYRIGHT_YEAR, author=AUTHOR)
 
 
@@ -251,7 +251,7 @@ class Application(Adw.Application):
             developer_name=AUTHOR,
             developers=[AUTHOR],
             copyright=license_notice(),
-            license_type=Gtk.License.MIT_X11,
+            license=_("Alle Rechte vorbehalten."),
             website=WEBSITE,
             issue_url=ISSUE_URL,
             comments=_("Inoffizielles Projekt. Steht in keiner Verbindung zu Apple Inc. "

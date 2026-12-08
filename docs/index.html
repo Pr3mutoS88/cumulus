@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cumulus – iCloud als native Linux-App</title>
-<meta name="description" content="Cumulus ist eine inoffizielle, quelloffene iCloud-App für Linux. Anmeldung auf Apples eigener Seite, Sitzung nur im GNOME-Schlüsselbund, Verbindungen nur zu Apple.">
+<meta name="description" content="Cumulus ist eine inoffizielle iCloud-App für Linux. Anmeldung auf Apples eigener Seite, Sitzung nur im GNOME-Schlüsselbund, Verbindungen nur zu Apple.">
 <meta property="og:title" content="Cumulus – iCloud als native Linux-App">
-<meta property="og:description" content="Sichere, lokal installierte iCloud-Anmeldung für Linux. Inoffiziell und Open Source.">
+<meta property="og:description" content="Sichere, lokal installierte iCloud-Anmeldung für Linux. Inoffiziell.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://pr3mutos88.github.io/cumulus/assets/logo-512.png">
 <meta name="theme-color" content="#070b24">
@@ -182,14 +182,14 @@
 
   <header class="hero">
     <div>
-      <span class="pill"><b>Vorabversion 0.2.1</b> · Open Source · Linux</span>
+      <span class="pill"><b>Vorabversion 0.2.2</b> · Linux</span>
       <h1>iCloud, <span>nativ</span> auf deinem Linux-Desktop.</h1>
       <p class="lead">Cumulus ist eine schlanke GNOME-App für iCloud. Du meldest dich auf Apples eigener Seite an, die Sitzung bleibt sicher in deinem Schlüsselbund, und jede Verbindung geht direkt zu Apple. Kein Browser-Tab, kein Fremdserver.</p>
       <div class="buttons">
         <a class="btn btn-primary" href="#installieren">Installieren</a>
         <a class="btn btn-ghost" href="https://github.com/Pr3mutoS88/cumulus">Quellcode auf GitHub</a>
       </div>
-      <p class="small">Für Linux Mint 22, Ubuntu 24.04 und Debian 13. MIT-Lizenz.</p>
+      <p class="small">Für Linux Mint 22, Ubuntu 24.04 und Debian 13.</p>
     </div>
     <div class="logo-stage">
       <img src="assets/logo-512.png" width="512" height="512" alt="Cumulus-Logo: eine leuchtende blaue Wolke">
@@ -198,7 +198,7 @@
 
   <div class="notice" role="note">
     <span class="ico" aria-hidden="true">⚠️</span>
-    <div><strong>Inoffiziell.</strong> Cumulus ist ein privates Open-Source-Projekt und steht in keiner Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc. Die aktuelle Version ist ein Login-Prototyp: Sie prüft, ob Anmeldung und Zugriff zuverlässig funktionieren, und ist noch kein vollständiger iCloud-Ersatz.</div>
+    <div><strong>Inoffiziell.</strong> Cumulus ist ein privates Projekt und steht in keiner Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc. Die aktuelle Version ist ein Login-Prototyp: Sie prüft, ob Anmeldung und Zugriff zuverlässig funktionieren, und ist noch kein vollständiger iCloud-Ersatz.</div>
   </div>
 
   <section id="sicherheit">
@@ -277,7 +277,7 @@
           <li><b>Angemeldet bleiben</b>: Beim nächsten Start bist du direkt drin</li>
           <li><b>Natives GNOME-Design</b> mit GTK4 und libadwaita, passt zu hell und dunkel</li>
           <li><b>Deutsch und Englisch</b>, passend zur Sprache deines Systems</li>
-          <li><b>Info-Fenster</b> mit Version, Lizenz und Projektlinks im Hauptmenü</li>
+          <li><b>Info-Fenster</b> mit Version und Projektlinks im Hauptmenü</li>
         </ul>
       </div>
       <div>
@@ -309,9 +309,9 @@
       <div class="card">
         <span class="step-num">1</span>
         <h3>Per Doppelklick</h3>
-        <p>Lade die Datei <code>cumulus_0.2.1_all.deb</code> herunter und öffne sie mit einem Doppelklick. Die Paketinstallation fragt nach deinem Passwort und richtet alles ein.</p>
+        <p>Lade die Datei <code>cumulus_0.2.2_all.deb</code> herunter und öffne sie mit einem Doppelklick. Die Paketinstallation fragt nach deinem Passwort und richtet alles ein.</p>
         <div class="buttons" style="margin-top:18px">
-          <a class="btn btn-primary" href="https://github.com/Pr3mutoS88/cumulus/releases/download/v0.2.1/cumulus_0.2.1_all.deb">.deb herunterladen</a>
+          <a class="btn btn-primary" href="https://github.com/Pr3mutoS88/cumulus/releases/download/v0.2.2/cumulus_0.2.2_all.deb">.deb herunterladen</a>
           <a class="btn btn-ghost" href="https://github.com/Pr3mutoS88/cumulus/releases">Alle Versionen</a>
         </div>
       </div>
@@ -319,8 +319,8 @@
         <span class="step-num">2</span>
         <h3>Oder im Terminal</h3>
         <p>Herunterladen und installieren in einem Rutsch:</p>
-        <div class="code" id="cmd-install"><span class="p">$ </span>wget https://github.com/Pr3mutoS88/cumulus/releases/download/v0.2.1/cumulus_0.2.1_all.deb
-<span class="p">$ </span>sudo apt install ./cumulus_0.2.1_all.deb<button class="copy" type="button" data-target="cmd-install">Kopieren</button></div>
+        <div class="code" id="cmd-install"><span class="p">$ </span>wget https://github.com/Pr3mutoS88/cumulus/releases/download/v0.2.2/cumulus_0.2.2_all.deb
+<span class="p">$ </span>sudo apt install ./cumulus_0.2.2_all.deb<button class="copy" type="button" data-target="cmd-install">Kopieren</button></div>
       </div>
     </div>
     <p class="req">Danach findest du <b>Cumulus</b> im Startmenü. Klick auf <b>Bei iCloud anmelden</b>, melde dich an und bestätige den Zwei-Faktor-Code. Wenn Apple fragt, ob du dem Browser vertrauen willst, wähle <b>Vertrauen</b>, dann hält die Sitzung länger.<br>
@@ -369,7 +369,7 @@
     </details>
     <details>
       <summary>Ist Cumulus von Apple?</summary>
-      <p>Nein. Cumulus ist ein inoffizielles Open-Source-Projekt ohne Verbindung zu Apple. Den kompletten Quellcode kannst du auf GitHub nachlesen.</p>
+      <p>Nein. Cumulus ist ein inoffizielles Projekt ohne Verbindung zu Apple. Den Quellcode kannst du auf GitHub nachlesen.</p>
     </details>
     <details>
       <summary>Etwas klappt nicht. Was tun?</summary>
@@ -385,10 +385,9 @@
     <div class="links">
       <a href="https://github.com/Pr3mutoS88/cumulus">GitHub</a>
       <a href="https://github.com/Pr3mutoS88/cumulus/releases">Downloads</a>
-      <a href="https://github.com/Pr3mutoS88/cumulus/blob/main/LICENSE">MIT-Lizenz</a>
       <a href="https://github.com/Pr3mutoS88/cumulus/issues">Fehler melden</a>
     </div>
-    <p>Copyright © 2026 Maximilian Baumbach. Veröffentlicht unter der MIT-Lizenz, siehe <a href="https://github.com/Pr3mutoS88/cumulus/blob/main/LICENSE"><code>LICENSE</code></a>.</p>
+    <p>Copyright © 2026 Maximilian Baumbach. Alle Rechte vorbehalten.</p>
     <p>Cumulus ist ein inoffizielles Projekt und steht in keiner Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc.</p>
     <p>Diese Seite lädt keine externen Schriften oder Skripte und setzt keine Cookies.</p>
   </div>
