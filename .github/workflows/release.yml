@@ -26,12 +26,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-pytest python3-gi \
-            gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-secret-1
+            gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-secret-1 dbus-daemon
       - name: Tests
         # Ohne Bildschirm: Der Test mit echtem WebKit-Fenster
         # (test_webkit_filter.py) wird übersprungen, weil WebKit auf den
         # GitHub-Rechnern abstürzt oder hängen bleibt. Lokal mit xvfb-run testen.
-        run: /usr/bin/python3 -m pytest -v tests
+        run: dbus-run-session -- /usr/bin/python3 -m pytest -v tests
       - name: Release-Notes vorhanden
         run: |
           VERSION=$(/usr/bin/python3 -I -c "import sys; sys.path.insert(0, '.'); from icloud_gnome.config import APP_VERSION; print(APP_VERSION)")

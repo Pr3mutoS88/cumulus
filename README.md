@@ -45,13 +45,18 @@ Systemsprache: Deutsch, wenn sie Deutsch ist, sonst Englisch. Zum Ausprobieren:
   gelten dieselben Schutzregeln wie beim Anmeldefenster (flüchtig, nur Apple,
   Inhaltsfilter). Die gespeicherte Sitzung wird dem Fenster nur im Arbeitsspeicher
   übergeben. Downloads landen im Ordner „Downloads“.
+- **Symbol im Systembereich (Tray):** Schließen versteckt das Fenster nur,
+  Cumulus läuft im Hintergrund weiter. Klick auf das Wolken-Symbol holt das
+  Fenster zurück, Rechtsklick zeigt „Cumulus anzeigen“, „iCloud öffnen“ und
+  „Beenden“. Ganz beenden geht auch mit Strg+Q oder über das Hauptmenü. Gibt es
+  keinen Systembereich, schließt das Fenster wie gewohnt.
 - **Abmelden …** (im Hauptmenü ☰ und unten im Kontofenster) fragt vorher nach,
   beendet dann die Sitzung bei Apple und löscht den Schlüsselbund-Eintrag.
 
 ## Installation als Paket (Linux Mint 22, Ubuntu 24.04, Debian 13)
 
 ```sh
-sudo apt install ./cumulus_0.3.0_all.deb
+sudo apt install ./cumulus_0.4.0_all.deb
 ```
 
 Die fertige `.deb` gibt es unter **Releases** auf GitHub.
@@ -137,6 +142,7 @@ einzelner, folgenloser Aufruf.
 | `icloud_gnome/app.py` | Hauptfenster (GTK4/libadwaita) |
 | `icloud_gnome/webview.py` | Gemeinsame, abgeschottete Web-Ansicht (flüchtig, Domain-Sperre, Inhaltsfilter) |
 | `icloud_gnome/login.py` | Anmeldefenster |
+| `icloud_gnome/tray.py` | Symbol im Systembereich (StatusNotifierItem über D-Bus) |
 | `icloud_gnome/icloud_window.py` | Fenster „iCloud öffnen“ (icloud.com mit gespeicherter Sitzung) |
 | `icloud_gnome/keyring.py` | Sitzung im GNOME-Schlüsselbund (libsecret) |
 | `icloud_gnome/client.py` | iCloud-Webdienste (validate, Fotos, Kontakte, ADP) |

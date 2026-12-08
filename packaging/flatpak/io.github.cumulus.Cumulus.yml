@@ -19,6 +19,9 @@ finish-args:
   - --socket=fallback-x11
   - --device=dri
   - --filesystem=xdg-download
+  # Symbol im Systembereich (StatusNotifierItem)
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --own-name=org.kde.StatusNotifierItem-*
 modules:
   - name: cumulus
     buildsystem: simple

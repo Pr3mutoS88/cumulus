@@ -55,6 +55,13 @@ EN: dict[str, str] = {
         "The saved session will be deleted. To sign in next time you will need "
         "your Apple Account, password and verification code again.",
     "Abbrechen": "Cancel",
+    "Beenden": "Quit",
+    "Cumulus anzeigen": "Show Cumulus",
+    "Cumulus läuft im Hintergrund weiter": "Cumulus keeps running in the background",
+    "Über das Wolken-Symbol im Systembereich holst du das Fenster zurück. "
+    "Ganz beenden: Rechtsklick darauf, dann „Beenden“.":
+        "Click the cloud icon in the system tray to bring the window back. "
+        "To quit completely, right-click it and choose “Quit”.",
     "Hauptmenü": "Main menu",
     "Inoffizielles Projekt. Steht in keiner Verbindung zu Apple Inc. "
     "iCloud und Apple sind Marken von Apple Inc.":

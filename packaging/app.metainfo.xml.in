@@ -20,6 +20,11 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
+        <p>Tray icon: closing the window keeps Cumulus running in the background. Left-click the icon to show the window; its menu offers Show Cumulus, Open iCloud and Quit.</p>
+      </description>
+    </release>
+    <release version="0.3.0" date="2026-12-08">
+      <description>
         <p>New "Open iCloud" button: icloud.com (Mail, Photos, iCloud Drive and more) in its own window, signed in with the saved session. Signing out now has a written label and asks for confirmation.</p>
       </description>
     </release>
