@@ -14,6 +14,7 @@ gi.require_version("Secret", "1")
 from gi.repository import Secret  # noqa: E402
 
 from .config import APP_ID, APP_NAME  # noqa: E402
+from .i18n import _  # noqa: E402
 
 SCHEMA = Secret.Schema.new(
     f"{APP_ID}.Session",
@@ -30,7 +31,7 @@ def save_session(data: dict) -> None:
         SCHEMA, ATTRS, Secret.COLLECTION_DEFAULT, LABEL, payload, None
     )
     if not ok:
-        raise RuntimeError("Sitzung konnte nicht im Schlüsselbund gespeichert werden")
+        raise RuntimeError(_("Sitzung konnte nicht im Schlüsselbund gespeichert werden"))
 
 
 def load_session() -> dict | None:

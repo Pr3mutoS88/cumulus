@@ -14,6 +14,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from . import keyring  # noqa: E402
 from .client import ICloudClient, SessionExpired  # noqa: E402
 from .config import APP_ID, APP_NAME  # noqa: E402
+from .i18n import _  # noqa: E402
 from .login import LoginWindow  # noqa: E402
 
 
@@ -41,7 +42,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         header = Adw.HeaderBar()
         self._logout_btn = Gtk.Button(icon_name="system-log-out-symbolic",
-                                      tooltip_text="Abmelden", visible=False)
+                                      tooltip_text=_("Abmelden"), visible=False)
         self._logout_btn.connect("clicked", self._on_logout)
         header.pack_end(self._logout_btn)
         toolbar = Adw.ToolbarView(content=self._toast)
@@ -56,14 +57,14 @@ class MainWindow(Adw.ApplicationWindow):
     # -- pages ---------------------------------------------------------------
 
     def _build_login_page(self) -> None:
-        btn = Gtk.Button(label="Bei iCloud anmelden", halign=Gtk.Align.CENTER)
+        btn = Gtk.Button(label=_("Bei iCloud anmelden"), halign=Gtk.Align.CENTER)
         btn.add_css_class("pill")
         btn.add_css_class("suggested-action")
         btn.connect("clicked", self._on_login_clicked)
         page = Adw.StatusPage(
             icon_name="weather-overcast-symbolic",
-            title="Bei iCloud anmelden",
-            description=(
+            title=_("Bei iCloud anmelden"),
+            description=_(
                 "Die Anmeldung läuft auf Apples eigener Seite, inklusive "
                 "Zwei-Faktor-Code. Dein Passwort wird von dieser App nicht "
                 "gespeichert. Die Sitzung liegt nur im Schlüsselbund des Systems."
@@ -76,21 +77,21 @@ class MainWindow(Adw.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
                       valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
         spinner = Gtk.Spinner(spinning=True, width_request=32, height_request=32)
-        self._busy_label = Gtk.Label(label="Verbinde mit iCloud …")
+        self._busy_label = Gtk.Label(label=_("Verbinde mit iCloud …"))
         box.append(spinner)
         box.append(self._busy_label)
         self._stack.add_named(box, "busy")
 
     def _build_account_page(self) -> None:
-        group = Adw.PreferencesGroup(title="iCloud-Konto")
-        self._row_name = Adw.ActionRow(title="Name")
-        self._row_id = Adw.ActionRow(title="Apple-ID")
-        self._row_photos = Adw.ActionRow(title="Fotos", subtitle="…")
-        self._row_contacts = Adw.ActionRow(title="Kontakte", subtitle="…")
+        group = Adw.PreferencesGroup(title=_("iCloud-Konto"))
+        self._row_name = Adw.ActionRow(title=_("Name"))
+        self._row_id = Adw.ActionRow(title=_("Apple-ID"))
+        self._row_photos = Adw.ActionRow(title=_("Fotos"), subtitle="…")
+        self._row_contacts = Adw.ActionRow(title=_("Kontakte"), subtitle="…")
         for r in (self._row_name, self._row_id, self._row_photos, self._row_contacts):
             r.add_css_class("property")
             group.add(r)
-        refresh = Gtk.Button(label="Neu laden", halign=Gtk.Align.CENTER, margin_top=12)
+        refresh = Gtk.Button(label=_("Neu laden"), halign=Gtk.Align.CENTER, margin_top=12)
         refresh.add_css_class("pill")
         refresh.connect("clicked", lambda *_: self._load_counts())
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -112,7 +113,7 @@ class MainWindow(Adw.ApplicationWindow):
     # -- flow ----------------------------------------------------------------
 
     def _restore_session(self) -> None:
-        self._show("busy", "Gespeicherte Sitzung wird geprüft …")
+        self._show("busy", _("Gespeicherte Sitzung wird geprüft …"))
 
         def work():
             data = keyring.load_session()
@@ -126,7 +127,7 @@ class MainWindow(Adw.ApplicationWindow):
         def done(client, error):
             if isinstance(error, SessionExpired) or (client is None and error is None):
                 if error:
-                    self._toast_msg("Sitzung abgelaufen, bitte neu anmelden")
+                    self._toast_msg(_("Sitzung abgelaufen, bitte neu anmelden"))
                 self._show("login")
             elif error:
                 self._toast_msg(str(error))
@@ -140,7 +141,7 @@ class MainWindow(Adw.ApplicationWindow):
         LoginWindow(self, self._on_login_success).present()
 
     def _on_login_success(self, cookies, user_agent: str) -> None:
-        self._show("busy", "Anmeldung wird übernommen …")
+        self._show("busy", _("Anmeldung wird übernommen …"))
 
         def work():
             client = ICloudClient(cookies, user_agent=user_agent)
@@ -150,7 +151,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         def done(client, error):
             if error:
-                self._toast_msg(f"Anmeldung fehlgeschlagen: {error}")
+                self._toast_msg(_("Anmeldung fehlgeschlagen: {error}").format(error=error))
                 self._show("login")
             else:
                 self._set_client(client)
@@ -170,17 +171,17 @@ class MainWindow(Adw.ApplicationWindow):
         if not client:
             return
         for row in (self._row_photos, self._row_contacts):
-            row.set_subtitle("wird geladen …")
+            row.set_subtitle(_("wird geladen …"))
 
         def report(row, fmt):
             def done(value, error):
                 if self.client is not client:
                     return  # logged out or re-logged in meanwhile: stale result
                 if isinstance(error, SessionExpired):
-                    self._toast_msg("Sitzung abgelaufen, bitte neu anmelden")
+                    self._toast_msg(_("Sitzung abgelaufen, bitte neu anmelden"))
                     self._forget_session()
                 elif error:
-                    row.set_subtitle(f"Fehler: {error}")
+                    row.set_subtitle(_("Fehler: {error}").format(error=error))
                 else:
                     row.set_subtitle(fmt(value))
                     # Apple may rotate session cookies on any call. Saved here on
@@ -192,13 +193,13 @@ class MainWindow(Adw.ApplicationWindow):
             return done
 
         run_in_thread(client.photo_count,
-                      report(self._row_photos, lambda n: f"{n:n} Fotos und Videos"))
+                      report(self._row_photos, lambda n: _("{n} Fotos und Videos").format(n=f"{n:n}")))
         run_in_thread(client.contact_count,
-                      report(self._row_contacts, lambda n: f"{n:n} Kontakte"))
+                      report(self._row_contacts, lambda n: _("{n} Kontakte").format(n=f"{n:n}")))
 
     def _on_logout(self, *_args) -> None:
         client = self.client
-        self._show("busy", "Abmelden …")
+        self._show("busy", _("Abmelden …"))
 
         def work():
             if client:
@@ -208,7 +209,7 @@ class MainWindow(Adw.ApplicationWindow):
         def done(_result, error):
             self._show("login")
             if error:
-                self._toast_msg(f"Sitzung konnte nicht vollständig gelöscht werden: {error}")
+                self._toast_msg(_("Sitzung konnte nicht vollständig gelöscht werden: {error}").format(error=error))
 
         self.client = None
         run_in_thread(work, done)

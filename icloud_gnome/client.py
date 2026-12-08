@@ -19,6 +19,7 @@ from typing import Any
 from . import cookies as ck
 from . import netsec
 from .config import CLIENT_PARAMS, HOME_URL, SETUP_URL
+from .i18n import _
 
 
 class SessionExpired(Exception):
@@ -116,13 +117,13 @@ class ICloudClient:
             raise ICloudError(f"HTTP {e.code}: {e.reason}") from e
         except urllib.error.URLError as e:
             # e.reason may be an SSLError (bad certificate): shown, never ignored.
-            raise ICloudError(f"Netzwerkfehler: {e.reason}") from None
+            raise ICloudError(_("Netzwerkfehler: {reason}").format(reason=e.reason)) from None
         if not raw:
             return None
         try:
             return json.loads(raw)
         except json.JSONDecodeError as e:
-            raise ICloudError("Unerwartete Antwort (kein JSON)") from e
+            raise ICloudError(_("Unerwartete Antwort (kein JSON)")) from e
 
     # -- account -------------------------------------------------------------
 
@@ -133,18 +134,18 @@ class ICloudClient:
         and store the result again.
         """
         if not any(c.name == "X-APPLE-WEBAUTH-TOKEN" for c in self.jar):
-            raise SessionExpired("Kein Sitzungs-Cookie vorhanden")
+            raise SessionExpired(_("Kein Sitzungs-Cookie vorhanden"))
         data = self._request("POST", f"{SETUP_URL}/validate", body=b"null",
                              params=self.params)
         if not isinstance(data, dict) or "dsInfo" not in data:
-            raise SessionExpired("Sitzung wurde nicht akzeptiert")
+            raise SessionExpired(_("Sitzung wurde nicht akzeptiert"))
         self.account = parse_account(data)
         self.params["dsid"] = self.account.dsid
         return self.account
 
     def service_url(self, name: str) -> str:
         if not self.account or name not in self.account.webservices:
-            raise ICloudError(f"Dienst {name!r} ist für dieses Konto nicht verfügbar")
+            raise ICloudError(_("Dienst {name!r} ist für dieses Konto nicht verfügbar").format(name=name))
         return self.account.webservices[name]
 
     def logout(self) -> None:
@@ -177,7 +178,7 @@ class ICloudClient:
             sent = self._request("POST", f"{SETUP_URL}/enableDeviceConsentForPCS",
                                  params=self.params) or {}
             if not sent.get("isDeviceConsentNotificationSent"):
-                raise ICloudError("Freigabe-Anfrage an das Apple-Gerät fehlgeschlagen")
+                raise ICloudError(_("Freigabe-Anfrage an das Apple-Gerät fehlgeschlagen"))
         deadline = time.monotonic() + wait_seconds
         attempt = 0
         while time.monotonic() < deadline:
@@ -190,7 +191,7 @@ class ICloudClient:
             attempt += 1
             time.sleep(5)
         raise PcsConsentPending(
-            "Bitte den Zugriff auf deinem iPhone oder Mac bestätigen und erneut versuchen"
+            _("Bitte den Zugriff auf deinem iPhone oder Mac bestätigen und erneut versuchen")
         )
 
     # -- Photos --------------------------------------------------------------
@@ -235,7 +236,7 @@ class ICloudClient:
             params.update(prefToken=start["prefToken"], syncToken=start["syncToken"],
                           limit="0", offset="0")
         except KeyError as e:
-            raise ICloudError("Kontakte-Dienst lieferte keine Sync-Tokens") from e
+            raise ICloudError(_("Kontakte-Dienst lieferte keine Sync-Tokens")) from e
         data = self._request("GET", f"{base}/contacts", params=params) or {}
         return list(data.get("contacts") or [])
 
@@ -266,4 +267,4 @@ def parse_photo_count(data: Any) -> int:
     try:
         return int(data["batch"][0]["records"][0]["fields"]["itemCount"]["value"])
     except (KeyError, IndexError, TypeError, ValueError) as e:
-        raise ICloudError("Fotoanzahl konnte nicht gelesen werden") from e
+        raise ICloudError(_("Fotoanzahl konnte nicht gelesen werden")) from e
