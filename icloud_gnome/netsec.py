@@ -66,6 +66,18 @@ def login_uri_allowed(uri: str) -> bool:
     return is_apple_https(uri, ALLOWED_LOGIN_HOSTS)
 
 
+def is_apple_blob(uri: str, bases=ALLOWED_LOGIN_HOSTS) -> bool:
+    """A blob: URL created by an Apple HTTPS page, e.g. blob:https://www.icloud.com/<id>.
+
+    icloud.com builds downloads (photos, files) in the page and hands them
+    over as such a link. The data already sits in the page's own memory; the
+    origin in the URL says which page made it.
+    """
+    if not uri.startswith("blob:"):
+        return False
+    return is_apple_https(uri[len("blob:"):], bases)
+
+
 class ForbiddenDestination(urllib.error.URLError):
     """A request or redirect would have left Apple's HTTPS servers."""
 

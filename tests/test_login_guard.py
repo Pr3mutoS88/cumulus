@@ -25,3 +25,17 @@ def test_allowed(uri):
 ])
 def test_blocked(uri):
     assert not host_allowed(uri)
+
+
+@pytest.mark.parametrize("uri, ok", [
+    ("blob:https://www.icloud.com/3f2a-11", True),
+    ("blob:https://photos.icloud-content.com/x", True),
+    ("blob:http://www.icloud.com/x", False),       # no plain HTTP
+    ("blob:https://evil.example/x", False),
+    ("blob:https://icloud.com.evil.example/x", False),
+    ("blob:null/x", False),
+    ("https://www.icloud.com/", False),             # not a blob at all
+])
+def test_apple_blob(uri, ok):
+    from icloud_gnome.netsec import is_apple_blob
+    assert is_apple_blob(uri) is ok

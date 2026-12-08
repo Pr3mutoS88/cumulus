@@ -88,6 +88,10 @@ class AppleWebWindow(Adw.Window):
         """A link asked for a new window on an Apple host. Default: real browser."""
         Gtk.UriLauncher.new(uri).launch(self, None, None, None)
 
+    def _extra_navigation_allowed(self, uri: str) -> bool:
+        """Further navigations a subclass permits (besides Apple HTTPS)."""
+        return False
+
     def _on_response(self, decision) -> bool:
         """A response arrived (e.g. a file). Return True if handled."""
         return False
@@ -134,8 +138,9 @@ class AppleWebWindow(Adw.Window):
             WebKit.PolicyDecisionType.NEW_WINDOW_ACTION,
         ):
             uri = decision.get_navigation_action().get_request().get_uri()
-            if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION or not host_allowed(uri):
-                if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION and host_allowed(uri):
+            allowed = host_allowed(uri) or self._extra_navigation_allowed(uri)
+            if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION or not allowed:
+                if decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION and allowed:
                     self._open_new_window(uri)
                 decision.ignore()
                 return True
