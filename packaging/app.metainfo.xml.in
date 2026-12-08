@@ -4,13 +4,22 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <name>@NAME@</name>
-  <summary>Sicherer iCloud-Zugang für Linux</summary>
+  <summary>Secure iCloud access for Linux</summary>
+  <summary xml:lang="de">Sicherer iCloud-Zugang für Linux</summary>
   <description>
-    <p>Anmeldung auf Apples eigener Seite inklusive Zwei-Faktor-Code. Die App sieht dein Passwort nie, die Sitzung liegt nur im Schlüsselbund, und alle Verbindungen gehen verschlüsselt und direkt an Apple.</p>
+    <p>Sign in on Apple's own page, including the two-factor code. The app never sees your password, the session is kept only in the keyring, and every connection goes encrypted and directly to Apple.</p>
+    <p xml:lang="de">Anmeldung auf Apples eigener Seite inklusive Zwei-Faktor-Code. Die App sieht dein Passwort nie, die Sitzung liegt nur im Schlüsselbund, und alle Verbindungen gehen verschlüsselt und direkt an Apple.</p>
   </description>
+  <url type="homepage">https://pr3mutos88.github.io/cumulus/</url>
+  <url type="vcs-browser">https://github.com/Pr3mutoS88/cumulus</url>
   <launchable type="desktop-id">@ID@.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="@VERSION@" date="@DATE@"/>
+    <release version="@VERSION@" date="@DATE@">
+      <description>
+        <p>German and English user interface, following the system language. App icon with transparent corners.</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-12-08"/>
   </releases>
 </component>

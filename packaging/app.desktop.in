@@ -1,11 +1,14 @@
 [Desktop Entry]
 Type=Application
 Name=@NAME@
-GenericName=iCloud-Zugang
-Comment=Sicher bei iCloud anmelden und auf Fotos und Kontakte zugreifen
+GenericName=iCloud Access
+GenericName[de]=iCloud-Zugang
+Comment=Sign in to iCloud securely and access photos and contacts
+Comment[de]=Sicher bei iCloud anmelden und auf Fotos und Kontakte zugreifen
 Exec=@SLUG@
 Icon=@ID@
 Terminal=false
 Categories=Network;GTK;
-Keywords=iCloud;Apple;Fotos;Kontakte;Cloud;
+Keywords=iCloud;Apple;Photos;Contacts;Cloud;
+Keywords[de]=iCloud;Apple;Fotos;Kontakte;Cloud;
 StartupNotify=true

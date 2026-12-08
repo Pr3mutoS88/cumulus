@@ -1,5 +1,7 @@
 # Cumulus – Login-Prototyp (Phase 0)
 
+**Projektseite:** https://pr3mutos88.github.io/cumulus/
+
 > **Hinweis:** Cumulus ist ein inoffizielles Projekt und steht in keiner
 > Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc.
 
@@ -9,6 +11,12 @@ die App danach mit dieser Sitzung auf Fotos und Kontakte zugreifen?
 
 Wenn alles klappt, zeigt die App deinen Namen, deine Apple-ID, die Anzahl deiner
 Fotos und die Anzahl deiner Kontakte.
+
+## Sprache
+
+Die Oberfläche gibt es auf Deutsch und Englisch. Cumulus folgt der
+Systemsprache: Deutsch, wenn sie Deutsch ist, sonst Englisch. Zum Ausprobieren:
+`LANGUAGE=en cumulus` bzw. `LANGUAGE=de cumulus`.
 
 ## Was die App tut und was nicht
 
@@ -38,7 +46,7 @@ Fotos und die Anzahl deiner Kontakte.
 ## Installation als Paket (Linux Mint 22, Ubuntu 24.04, Debian 13)
 
 ```sh
-sudo apt install ./cumulus_0.1.0_all.deb
+sudo apt install ./cumulus_0.2.0_all.deb
 ```
 
 Die fertige `.deb` gibt es unter **Releases** auf GitHub.
@@ -124,6 +132,7 @@ einzelner, folgenloser Aufruf.
 | `icloud_gnome/client.py` | iCloud-Webdienste (validate, Fotos, Kontakte, ADP) |
 | `icloud_gnome/cookies.py` | Cookie-Umwandlung WebKit ↔ Python |
 | `packaging/` | .deb-Bau, Flatpak-Manifest, Startmenü-Eintrag, Logo |
+| `icloud_gnome/i18n.py` | Deutsche und englische Texte der Oberfläche |
 | `icloud_gnome/netsec.py` | Netzwerk-Absicherung (TLS, Proxy, Weiterleitungen, Inhaltsfilter) |
 | `tests/` | Tests mit nachgebildeten Apple-Antworten |
 

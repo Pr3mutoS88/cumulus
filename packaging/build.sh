@@ -43,10 +43,12 @@ Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.4), g
 Recommends: gnome-keyring
 Section: net
 Priority: optional
-Description: $NAME - sicherer iCloud-Zugang fuer Linux
- Anmeldung auf Apples eigener Seite (inkl. Zwei-Faktor-Code) in einem
- abgeschotteten Webfenster. Sitzung nur im Schluesselbund, Verbindungen
- nur verschluesselt und direkt zu Apple.
+Homepage: https://pr3mutos88.github.io/cumulus/
+Description: $NAME - secure iCloud access for Linux
+ Sign in on Apple's own page (including the two-factor code) in an
+ isolated web view. The session is kept only in the keyring, and every
+ connection goes encrypted and directly to Apple. German and English
+ user interface.
 CTRL
     find "$work" -type d -exec chmod 755 {} +
     find "$work/usr" -type f ! -path "*/bin/*" -exec chmod 644 {} +

@@ -33,6 +33,7 @@ from gi.repository import Adw, GLib, Gtk, WebKit  # noqa: E402
 from . import cookies as ck  # noqa: E402
 from . import netsec  # noqa: E402
 from .config import APP_SLUG, HOME_URL  # noqa: E402
+from .i18n import _  # noqa: E402
 
 SESSION_COOKIE = "X-APPLE-WEBAUTH-TOKEN"
 
@@ -47,7 +48,7 @@ LoginCallback = Callable[[list[ck.StoredCookie], str], None]
 class LoginWindow(Adw.Window):
     def __init__(self, parent: Gtk.Window, on_success: LoginCallback) -> None:
         super().__init__(
-            title="Bei Apple anmelden",
+            title=_("Bei Apple anmelden"),
             transient_for=parent,
             modal=True,
             default_width=520,
@@ -57,7 +58,7 @@ class LoginWindow(Adw.Window):
         self._done = False
         self._poll_id = 0
 
-        self._title = Adw.WindowTitle(title="Bei Apple anmelden", subtitle="")
+        self._title = Adw.WindowTitle(title=_("Bei Apple anmelden"), subtitle="")
         self._lock = Gtk.Image(icon_name="channel-insecure-symbolic")
         header = Adw.HeaderBar(title_widget=self._title)
         header.pack_start(self._lock)
@@ -105,8 +106,8 @@ class LoginWindow(Adw.Window):
         try:
             content_filter = store.save_finish(result)
         except GLib.Error as e:
-            self._show_error("Schutzfilter konnte nicht aktiviert werden",
-                             "Die Anmeldeseite wird ohne ihn nicht geladen.", e.message)
+            self._show_error(_("Schutzfilter konnte nicht aktiviert werden"),
+                             _("Die Anmeldeseite wird ohne ihn nicht geladen."), e.message)
             return
         self._ucm.add_filter(content_filter)
         self._view.load_uri(HOME_URL + "/")
@@ -150,24 +151,24 @@ class LoginWindow(Adw.Window):
                 "channel-secure-symbolic" if secure else "channel-insecure-symbolic"
             )
             self._lock.set_tooltip_text(
-                "Sichere Verbindung zu Apple" if secure else "Verbindung nicht geprüft"
+                _("Sichere Verbindung zu Apple") if secure else _("Verbindung nicht geprüft")
             )
 
     def _on_load_failed(self, view, event, uri, error):
         if error.matches(WebKit.NetworkError.quark(), WebKit.NetworkError.CANCELLED) or \
                 error.matches(WebKit.PolicyError.quark(), WebKit.PolicyError.FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE):
             return False
-        self._show_error("Apple-Anmeldeseite nicht erreichbar",
-                         "Bitte Internetverbindung prüfen und das Fenster neu öffnen.",
+        self._show_error(_("Apple-Anmeldeseite nicht erreichbar"),
+                         _("Bitte Internetverbindung prüfen und das Fenster neu öffnen."),
                          error.message)
         return True
 
     def _on_tls_error(self, view, uri, cert, errors):
         # Never accept bad certificates for the login page: no exception, no
         # "continue anyway". Show why and stop.
-        self._show_error("Unsichere Verbindung blockiert",
-                         "Das Zertifikat des Servers ist ungültig. Es werden keine "
-                         "Anmeldedaten gesendet.", urllib.parse.urlsplit(uri).hostname or "")
+        self._show_error(_("Unsichere Verbindung blockiert"),
+                         _("Das Zertifikat des Servers ist ungültig. Es werden keine "
+                           "Anmeldedaten gesendet."), urllib.parse.urlsplit(uri).hostname or "")
         return True
 
     # -- login detection -----------------------------------------------------

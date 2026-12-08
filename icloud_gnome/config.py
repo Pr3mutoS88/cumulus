@@ -2,7 +2,7 @@
 APP_ID = "io.github.cumulus.Cumulus"
 APP_NAME = "Cumulus"
 APP_SLUG = "cumulus"  # package, command and folder name
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 
 HOME_URL = "https://www.icloud.com"
 SETUP_URL = "https://setup.icloud.com/setup/ws/1"

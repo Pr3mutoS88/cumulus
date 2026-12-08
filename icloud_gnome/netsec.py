@@ -19,6 +19,7 @@ import urllib.parse
 import urllib.request
 
 from .config import ALLOWED_API_HOSTS, ALLOWED_LOGIN_HOSTS
+from .i18n import _
 
 # Environment variables that could redirect traffic, swap the trust store, or
 # write TLS session keys to disk (Wireshark-style key logs). They are removed
@@ -72,7 +73,7 @@ class ForbiddenDestination(urllib.error.URLError):
 def require_apple_https(url: str) -> None:
     if not is_apple_https(url):
         host = urllib.parse.urlsplit(url).hostname or url
-        raise ForbiddenDestination(f"Ziel blockiert (kein HTTPS-Server von Apple): {host}")
+        raise ForbiddenDestination(_("Ziel blockiert (kein HTTPS-Server von Apple): {host}").format(host=host))
 
 
 def make_ssl_context() -> ssl.SSLContext:
