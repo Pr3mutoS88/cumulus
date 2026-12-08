@@ -1,0 +1,2 @@
+# Cumulus-Paketquelle: Updates kommen über die Aktualisierungsverwaltung.
+deb [signed-by=/usr/share/keyrings/cumulus-archive-keyring.gpg] https://pr3mutos88.github.io/cumulus/apt stable main

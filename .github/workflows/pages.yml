@@ -1,0 +1,71 @@
+# Projektseite + APT-Paketquelle auf GitHub Pages.
+# Läuft, nachdem "Tests und Release" auf main fertig ist (oder von Hand).
+# Holt alle .deb aus den Releases, baut daraus die signierte Paketquelle unter
+# /apt und veröffentlicht sie zusammen mit docs/.
+# Braucht: Secret APT_SIGNING_KEY und Settings -> Pages -> Source "GitHub Actions".
+name: Webseite und Paketquelle
+
+on:
+  workflow_run:
+    workflows: ["Tests und Release"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - name: Alle .deb aus den Releases holen
+        run: |
+          mkdir -p debs
+          for tag in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name'); do
+            gh release download "$tag" -D debs -p 'cumulus_*_all.deb' || echo "::warning::$tag hat keine .deb"
+          done
+          ls -l debs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Signierschlüssel laden
+        run: |
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            echo "::error::Secret APT_SIGNING_KEY fehlt (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+      - name: Webseite und Paketquelle bauen
+        run: |
+          mkdir _site
+          cp -r docs/. _site/
+          sh packaging/apt-repo.sh debs _site/apt
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

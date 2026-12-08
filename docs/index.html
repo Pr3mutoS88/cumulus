@@ -182,7 +182,7 @@
 
   <header class="hero">
     <div>
-      <span class="pill"><b>Vorabversion 0.5.1</b> · Linux</span>
+      <span class="pill"><b>Vorabversion 0.6.0</b> · Linux</span>
       <h1>iCloud, <span>nativ</span> auf deinem Linux-Desktop.</h1>
       <p class="lead">Cumulus ist eine schlanke GNOME-App für iCloud. Du meldest dich auf Apples eigener Seite an, die Sitzung bleibt sicher in deinem Schlüsselbund, und jede Verbindung geht direkt zu Apple. Kein Browser-Tab, kein Fremdserver.</p>
       <div class="buttons">
@@ -311,20 +311,22 @@
       <div class="card">
         <span class="step-num">1</span>
         <h3>Per Doppelklick</h3>
-        <p>Lade die Datei <code>cumulus_0.5.1_all.deb</code> herunter und öffne sie mit einem Doppelklick. Die Paketinstallation fragt nach deinem Passwort und richtet alles ein.</p>
+        <p>Lade die Datei <code>cumulus_0.6.0_all.deb</code> herunter und öffne sie mit einem Doppelklick. Die Paketinstallation fragt nach deinem Passwort und richtet alles ein.</p>
         <div class="buttons" style="margin-top:18px">
-          <a class="btn btn-primary" href="https://github.com/Pr3mutoS88/cumulus/releases/download/v0.5.1/cumulus_0.5.1_all.deb">.deb herunterladen</a>
+          <a class="btn btn-primary" href="https://github.com/Pr3mutoS88/cumulus/releases/download/v0.6.0/cumulus_0.6.0_all.deb">.deb herunterladen</a>
           <a class="btn btn-ghost" href="https://github.com/Pr3mutoS88/cumulus/releases">Alle Versionen</a>
         </div>
       </div>
       <div class="card">
         <span class="step-num">2</span>
         <h3>Oder im Terminal</h3>
-        <p>Herunterladen und installieren in einem Rutsch:</p>
-        <div class="code" id="cmd-install"><span class="p">$ </span>wget https://github.com/Pr3mutoS88/cumulus/releases/download/v0.5.1/cumulus_0.5.1_all.deb
-<span class="p">$ </span>sudo apt install ./cumulus_0.5.1_all.deb<button class="copy" type="button" data-target="cmd-install">Kopieren</button></div>
+        <p>Paketquelle einrichten und installieren in einem Rutsch:</p>
+        <div class="code" id="cmd-install"><span class="p">$ </span>wget -qO- https://pr3mutos88.github.io/cumulus/apt/cumulus-archive-keyring.gpg | sudo tee /usr/share/keyrings/cumulus-archive-keyring.gpg &gt;/dev/null
+<span class="p">$ </span>wget -qO- https://pr3mutos88.github.io/cumulus/apt/cumulus.list | sudo tee /etc/apt/sources.list.d/cumulus.list &gt;/dev/null
+<span class="p">$ </span>sudo apt update &amp;&amp; sudo apt install cumulus<button class="copy" type="button" data-target="cmd-install">Kopieren</button></div>
       </div>
     </div>
+    <p class="req"><b>Updates kommen automatisch.</b> Egal welchen Weg du nimmst: Cumulus richtet seine eigene, signierte Paketquelle ein. Neue Versionen erscheinen dann wie alle anderen Programme in der <b>Aktualisierungsverwaltung</b> (bzw. unter Ubuntu in der Anwendung „Aktualisierungen“).</p>
     <p class="req">Danach findest du <b>Cumulus</b> im Startmenü. Klick auf <b>Bei iCloud anmelden</b>, melde dich an und bestätige den Zwei-Faktor-Code. Wenn Apple fragt, ob du dem Browser vertrauen willst, wähle <b>Vertrauen</b>, dann hält die Sitzung länger.<br>
     Entfernen: <code>sudo apt remove cumulus</code>. Für andere Distributionen liegt im Repository ein Flatpak-Manifest zum Selbstbauen.</p>
   </section>
