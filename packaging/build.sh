@@ -37,7 +37,7 @@ build_deb() {
 Package: $SLUG
 Version: $VERSION
 Architecture: all
-Maintainer: $NAME <noreply@localhost>
+Maintainer: Maximilian Baumbach <noreply@localhost>
 Installed-Size: $size
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.4), gir1.2-webkit-6.0, gir1.2-secret-1
 Recommends: gnome-keyring
