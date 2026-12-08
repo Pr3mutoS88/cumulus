@@ -40,13 +40,18 @@ Systemsprache: Deutsch, wenn sie Deutsch ist, sonst Englisch. Zum Ausprobieren:
 - Die App schreibt keine Logs und keine temporären Dateien. Auf der Festplatte
   liegt nur die kompilierte Filterliste in `~/.cache/cumulus/` (keine
   persönlichen Daten).
-- „Abmelden“ (Symbol oben rechts) beendet die Sitzung bei Apple und löscht den
-  Schlüsselbund-Eintrag.
+- **iCloud öffnen** (Knopf im Kontofenster) zeigt `www.icloud.com` mit Mail,
+  Fotos, iCloud Drive usw. in einem eigenen Fenster, ohne neue Anmeldung. Es
+  gelten dieselben Schutzregeln wie beim Anmeldefenster (flüchtig, nur Apple,
+  Inhaltsfilter). Die gespeicherte Sitzung wird dem Fenster nur im Arbeitsspeicher
+  übergeben. Downloads landen im Ordner „Downloads“.
+- **Abmelden …** (im Hauptmenü ☰ und unten im Kontofenster) fragt vorher nach,
+  beendet dann die Sitzung bei Apple und löscht den Schlüsselbund-Eintrag.
 
 ## Installation als Paket (Linux Mint 22, Ubuntu 24.04, Debian 13)
 
 ```sh
-sudo apt install ./cumulus_0.2.2_all.deb
+sudo apt install ./cumulus_0.3.0_all.deb
 ```
 
 Die fertige `.deb` gibt es unter **Releases** auf GitHub.
@@ -56,8 +61,9 @@ Paket neu bauen: `sh packaging/build.sh` (Name, App-ID und Version kommen nur
 aus `icloud_gnome/config.py`).
 
 **Flatpak (optional, für andere Distributionen):** Das Manifest liegt unter
-`packaging/flatpak/`. Die Sandbox erlaubt nur Netz und Fenster, keinen
-Dateizugriff und keinen Zugriff auf den übrigen Schlüsselbund. Bauen:
+`packaging/flatpak/`. Die Sandbox erlaubt nur Netz, Fenster und den
+Ordner „Downloads“, sonst keinen Dateizugriff und keinen Zugriff auf den übrigen
+Schlüsselbund. Bauen:
 
 ```sh
 flatpak install --user flathub org.gnome.Platform//50 org.gnome.Sdk//50
@@ -100,11 +106,13 @@ sudo pacman -S python-gobject gtk4 libadwaita webkitgtk-6.0 libsecret
 2. Im Fenster anmelden, 2FA-Code eingeben. Wenn Apple fragt, ob du diesem
    Browser vertrauen willst: **Vertrauen** wählen (sonst läuft die Sitzung
    schneller ab).
-3. Das Fenster sollte sich von selbst schließen, danach Name, Apple-ID und die
-   beiden Zahlen erscheinen.
-4. App schließen und neu starten: Du solltest **ohne** erneute Anmeldung
+3. Das Anmeldefenster schließt sich von selbst (das ist so gewollt), danach
+   erscheinen Name, Apple-ID und die beiden Zahlen.
+4. Auf **iCloud öffnen** klicken: icloud.com erscheint, ohne dass du dich
+   erneut anmelden musst.
+5. App schließen und neu starten: Du solltest **ohne** erneute Anmeldung
    direkt drin sein.
-5. Optional: In „Passwörter und Schlüssel“ (Seahorse) den Eintrag
+6. Optional: In „Passwörter und Schlüssel“ (Seahorse) den Eintrag
    „iCloud-Sitzung“ ansehen.
 
 Bitte melde zurück, an welchem Schritt es hakt, und wenn möglich die Ausgabe im
@@ -127,7 +135,9 @@ einzelner, folgenloser Aufruf.
 | Datei | Aufgabe |
 |---|---|
 | `icloud_gnome/app.py` | Hauptfenster (GTK4/libadwaita) |
-| `icloud_gnome/login.py` | Anmeldefenster (WebKitGTK, flüchtig, Domain-Sperre) |
+| `icloud_gnome/webview.py` | Gemeinsame, abgeschottete Web-Ansicht (flüchtig, Domain-Sperre, Inhaltsfilter) |
+| `icloud_gnome/login.py` | Anmeldefenster |
+| `icloud_gnome/icloud_window.py` | Fenster „iCloud öffnen“ (icloud.com mit gespeicherter Sitzung) |
 | `icloud_gnome/keyring.py` | Sitzung im GNOME-Schlüsselbund (libsecret) |
 | `icloud_gnome/client.py` | iCloud-Webdienste (validate, Fotos, Kontakte, ADP) |
 | `icloud_gnome/cookies.py` | Cookie-Umwandlung WebKit ↔ Python |

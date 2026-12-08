@@ -34,10 +34,27 @@ EN: dict[str, str] = {
     "Fehler: {error}": "Error: {error}",
     "{n} Fotos und Videos": "{n} photos and videos",
     "{n} Kontakte": "{n} contacts",
-    "Abmelden …": "Signing out …",
+    "Abmelden …": "Sign out …",
+    "Wird abgemeldet …": "Signing out …",
     "Sitzung konnte nicht vollständig gelöscht werden: {error}":
         "Session could not be fully removed: {error}",
     "Über Cumulus": "About Cumulus",
+    "Du bist angemeldet. Mail, Fotos, iCloud Drive und die anderen Apps "
+    "öffnest du mit „iCloud öffnen“.":
+        "You are signed in. Open Mail, Photos, iCloud Drive and the other apps "
+        "with “Open iCloud”.",
+    "iCloud öffnen": "Open iCloud",
+    "icloud.com mit deiner Anmeldung in einem eigenen Fenster öffnen":
+        "Open icloud.com with your sign-in in its own window",
+    "Anzahl der Fotos und Kontakte neu abfragen": "Count photos and contacts again",
+    "Von iCloud abmelden und die gespeicherte Sitzung löschen":
+        "Sign out of iCloud and delete the saved session",
+    "Von iCloud abmelden?": "Sign out of iCloud?",
+    "Die gespeicherte Sitzung wird gelöscht. Zum nächsten Anmelden brauchst du "
+    "wieder Apple-ID, Passwort und den Bestätigungscode.":
+        "The saved session will be deleted. To sign in next time you will need "
+        "your Apple Account, password and verification code again.",
+    "Abbrechen": "Cancel",
     "Hauptmenü": "Main menu",
     "Inoffizielles Projekt. Steht in keiner Verbindung zu Apple Inc. "
     "iCloud und Apple sind Marken von Apple Inc.":
@@ -46,19 +63,25 @@ EN: dict[str, str] = {
     "Copyright © {year} {author}. Alle Rechte vorbehalten.":
         "Copyright © {year} {author}. All rights reserved.",
     "Alle Rechte vorbehalten.": "All rights reserved.",
-    # login.py
+    # login.py, webview.py
     "Bei Apple anmelden": "Sign in with Apple",
     "Schutzfilter konnte nicht aktiviert werden": "Protection filter could not be enabled",
     "Die Anmeldeseite wird ohne ihn nicht geladen.":
         "The sign-in page is not loaded without it.",
     "Sichere Verbindung zu Apple": "Secure connection to Apple",
     "Verbindung nicht geprüft": "Connection not verified",
-    "Apple-Anmeldeseite nicht erreichbar": "Apple sign-in page unreachable",
+    "Apple-Seite nicht erreichbar": "Apple page unreachable",
     "Bitte Internetverbindung prüfen und das Fenster neu öffnen.":
         "Please check your internet connection and open the window again.",
     "Unsichere Verbindung blockiert": "Insecure connection blocked",
     "Das Zertifikat des Servers ist ungültig. Es werden keine Anmeldedaten gesendet.":
         "The server's certificate is invalid. No sign-in data is sent.",
+    # icloud_window.py
+    "iCloud": "iCloud",
+    "Zur iCloud-Startseite": "Go to the iCloud start page",
+    "Seite neu laden": "Reload page",
+    "Gespeichert in Downloads: {name}": "Saved in Downloads: {name}",
+    "Download fehlgeschlagen: {error}": "Download failed: {error}",
     # client.py, keyring.py, netsec.py
     "Netzwerkfehler: {reason}": "Network error: {reason}",
     "Unerwartete Antwort (kein JSON)": "Unexpected response (not JSON)",
