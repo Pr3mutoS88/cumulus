@@ -20,6 +20,11 @@
   <releases>
     <release version="@VERSION@" date="@DATE@" type="stable">
       <description>
+        <p>A click on the tray icon now opens iCloud right away when you are signed in, and Apple's sign-in window when you are not.</p>
+      </description>
+    </release>
+    <release version="1.0.0" date="2026-12-09" type="stable">
+      <description>
         <p>Cumulus 1.0: quick links to Photos, iCloud Drive, Mail, Notes and Calendar in the tray menu; desktop notifications when a download is done or the sign-in has expired; drag files onto the iCloud window to upload them to iCloud Drive; settings in the tray menu for the download folder and autostart; the iCloud window remembers its size and position; the tray icon matches light and dark panels.</p>
       </description>
     </release>

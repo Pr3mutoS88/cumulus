@@ -38,3 +38,23 @@ def test_quick_links_are_icloud_pages():
     for key, path in ICLOUD_APPS:
         assert app.app_label(key)
         assert app_url(path).startswith("https://www.icloud.com/")
+
+
+class FakeStack:
+    def __init__(self, page):
+        self.page = page
+
+    def get_visible_child_name(self):
+        return self.page
+
+
+@pytest.mark.parametrize("page, expected", [
+    ("account", ["icloud"]), ("login", ["login"]), ("busy", [])])
+def test_tray_click(page, expected):
+    calls = []
+    fake = type("W", (), {})()
+    fake._stack = FakeStack(page)
+    fake._open_icloud = lambda: calls.append("icloud")
+    fake.start_login = lambda: calls.append("login")
+    app.MainWindow.tray_click(fake)
+    assert calls == expected

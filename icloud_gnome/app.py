@@ -241,6 +241,15 @@ class MainWindow(Adw.ApplicationWindow):
         app.notify_hidden_once()
         return True
 
+    def tray_click(self) -> None:
+        """Click on the cloud: signed in opens iCloud, signed out opens Apple's sign-in."""
+        page = self._stack.get_visible_child_name()
+        if page == "account":
+            self._open_icloud()
+        elif page == "login":
+            self.start_login()
+        # busy: the tray menu already says what is going on
+
     def toggle(self) -> None:
         page = self._stack.get_visible_child_name()
         if page != "account" and not self.get_visible() and self._in_tray():
@@ -656,7 +665,7 @@ class Application(Adw.Application):
         self._panel = PanelTheme(lambda _dark: self._update_tray_icon())
         variant = self._icon_variant()
         self._tray = Tray(APP_ID, APP_NAME, self._icon_name(variant), icon_files(APP_ID, variant),
-                          on_activate=lambda: self._main_window().toggle(),
+                          on_activate=lambda: self._main_window().tray_click(),
                           items=[])
         self._tray.start(self._on_tray_available)
 
@@ -878,9 +887,12 @@ class Application(Adw.Application):
         elif win.get_visible():
             win.present()
         else:
-            # Started again from the menu: signed in shows the account,
-            # signed out opens only Apple's sign-in.
-            win.toggle()
+            # Started again from the menu: like a click on the cloud
+            # (signed in: iCloud, signed out: Apple's sign-in).
+            if self.tray_available:
+                win.tray_click()
+            else:
+                win.toggle()
 
 
 def main(argv: list[str] | None = None) -> int:
