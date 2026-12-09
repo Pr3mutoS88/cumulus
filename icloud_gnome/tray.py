@@ -23,6 +23,14 @@ WATCHER_PATH = "/StatusNotifierWatcher"
 ITEM_PATH = "/StatusNotifierItem"
 MENU_PATH = "/MenuBar"
 
+# Seconds after registering at which the item tells the tray host once more
+# that icon, tooltip and menu are there. Cinnamon's tray (xapp-sn-watcher)
+# asks for them exactly once, with a 5 s timeout, and never again: if Cumulus
+# is busy at that moment (start-up right after booting), the host shows a red
+# "image missing" square without a menu until the next change. Asking it to
+# read again costs nothing when it already has everything.
+ANNOUNCE_DELAYS = (2, 5, 15, 30, 60)
+
 ITEM_XML = """
 <node>
   <interface name="org.kde.StatusNotifierItem">
@@ -44,6 +52,7 @@ ITEM_XML = """
     <signal name="NewIcon"/>
     <signal name="NewToolTip"/>
     <signal name="NewStatus"><arg name="status" type="s"/></signal>
+    <signal name="NewMenu"/>
   </interface>
 </node>
 """
@@ -276,6 +285,7 @@ class Tray:
         self._watch_id = 0
         self._bus_name = f"org.kde.StatusNotifierItem-{os.getpid()}-1"
         self._on_available_changed: Callable[[bool], None] = lambda _a: None
+        self._announce_ids: list[int] = []
 
     # -- public --------------------------------------------------------------
 
@@ -303,6 +313,7 @@ class Tray:
     def stop(self) -> None:
         if not self._conn:
             return
+        self._cancel_announce()
         if self._watch_id:
             Gio.bus_unwatch_name(self._watch_id)
         if self._owner_id:
@@ -350,8 +361,37 @@ class Tray:
             self._set_available(False)
             return
         self._set_available(True)
+        self._schedule_announce()
+
+    def _schedule_announce(self) -> None:
+        self._cancel_announce()
+        for delay in ANNOUNCE_DELAYS:
+            self._announce_ids.append(GLib.timeout_add_seconds(delay, self._announce_once))
+
+    def _cancel_announce(self) -> None:
+        for source_id in self._announce_ids:
+            GLib.source_remove(source_id)
+        self._announce_ids = []
+
+    def _announce_once(self) -> bool:
+        self._announce_ids = self._announce_ids[1:]
+        self.announce()
+        return GLib.SOURCE_REMOVE
+
+    def announce(self) -> None:
+        """Ask the tray host to read icon, tooltip, status and menu again."""
+        if not self._conn:
+            return
+        for signal in ("NewIcon", "NewToolTip", "NewMenu"):
+            self._conn.emit_signal(None, ITEM_PATH, "org.kde.StatusNotifierItem", signal, None)
+        self._conn.emit_signal(None, ITEM_PATH, "org.kde.StatusNotifierItem", "NewStatus",
+                               GLib.Variant("(s)", ("Active",)))
+        self._revision += 1
+        self._conn.emit_signal(None, MENU_PATH, "com.canonical.dbusmenu", "LayoutUpdated",
+                               GLib.Variant("(ui)", (self._revision, 0)))
 
     def _watcher_vanished(self, _conn, _name) -> None:
+        self._cancel_announce()
         self._set_available(False)
 
     def _set_available(self, value: bool) -> None:
