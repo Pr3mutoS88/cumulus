@@ -57,7 +57,8 @@ EN: dict[str, str] = {
     "Abbrechen": "Cancel",
     "Beenden": "Quit",
     "Kontofenster anzeigen": "Show account window",
-    "Fenster anzeigen": "Show window",
+    "Angemeldet. Dein Konto findest du im Menü des Wolken-Symbols.":
+        "Signed in. Your account is in the menu of the cloud icon.",
     "Bei iCloud anmelden …": "Sign in to iCloud …",
     "Cumulus läuft im Hintergrund weiter": "Cumulus keeps running in the background",
     "Alles Wichtige findest du im Menü des Wolken-Symbols im Systembereich. "

@@ -45,13 +45,14 @@ Systemsprache: Deutsch, wenn sie Deutsch ist, sonst Englisch. Zum Ausprobieren:
   gelten dieselben Schutzregeln wie beim Anmeldefenster (flüchtig, nur Apple,
   Inhaltsfilter). Die gespeicherte Sitzung wird dem Fenster nur im Arbeitsspeicher
   übergeben. Downloads landen im Ordner „Downloads“.
-- **Symbol im Systembereich (Tray):** Cumulus lebt im Systembereich. Klappt
-  die gespeicherte Anmeldung, startet die App ganz ohne Fenster. Das Menü des
+- **Symbol im Systembereich (Tray):** Cumulus lebt im Systembereich. Die App
+  startet immer ganz ohne Fenster, auch wenn du noch nicht angemeldet bist.
+  Angemeldet wird über „Bei iCloud anmelden …“ im Menü des Wolken-Symbols
+  (oder einen Klick auf das Symbol): Dann öffnet sich nur Apples Anmeldefenster. Das Menü des
   Wolken-Symbols zeigt Name, Apple-ID, Fotos und Kontakte und bietet „iCloud
   öffnen“, „Neu laden“, „Kontofenster anzeigen“, „Über Cumulus“, „Abmelden …“
   und „Beenden“. Das Kontofenster ist optional; ein Klick auf das Symbol zeigt
-  oder versteckt es, Schließen versteckt es nur. Zum Anmelden öffnet sich das
-  Fenster von selbst. Ganz beenden geht auch mit Strg+Q oder über das Hauptmenü. Gibt es
+  oder versteckt es, Schließen versteckt es nur. Ganz beenden geht auch mit Strg+Q oder über das Hauptmenü. Gibt es
   keinen Systembereich, schließt das Fenster wie gewohnt.
 - **Abmelden …** (im Hauptmenü ☰ und unten im Kontofenster) fragt vorher nach,
   beendet dann die Sitzung bei Apple und löscht den Schlüsselbund-Eintrag.
@@ -68,7 +69,7 @@ sudo apt update && sudo apt install cumulus
 ```
 
 Oder die fertige `.deb` unter **Releases** auf GitHub herunterladen und mit
-Doppelklick installieren (`sudo apt install ./cumulus_0.6.0_all.deb`). Ab
+Doppelklick installieren (`sudo apt install ./cumulus_0.6.1_all.deb`). Ab
 Version 0.6.0 bringt das Paket die Paketquelle selbst mit, Updates kommen
 also auch so automatisch.
 

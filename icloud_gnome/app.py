@@ -42,6 +42,7 @@ class MainWindow(Adw.ApplicationWindow):
         # error, no tray). Otherwise Cumulus lives in the tray.
         self._start_hidden = start_hidden
         self._web: ICloudWindow | None = None
+        self._login: LoginWindow | None = None
 
         self._toast = Adw.ToastOverlay()
         self._stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
@@ -147,6 +148,9 @@ class MainWindow(Adw.ApplicationWindow):
             self._busy_label.set_label(busy_text)
         self._stack.set_visible_child_name(name)
         self._logout_action.set_enabled(name == "account")
+        if name == "login" and self.get_visible() and self._in_tray():
+            # Signed out: nothing left to show, sign-in is in the tray menu.
+            self.set_visible(False)
         self._refresh_tray()
 
     def _refresh_tray(self, *_args) -> None:
@@ -154,25 +158,35 @@ class MainWindow(Adw.ApplicationWindow):
         if isinstance(app, Application):
             app.refresh_tray()
 
-    def tray_info(self) -> tuple[bool, list[str]]:
-        """Signed in?, and the account lines for the tray menu."""
-        signed_in = self._stack.get_visible_child_name() == "account"
+    def tray_info(self) -> tuple[str, list[str]]:
+        """State ("account", "login" or the busy text), and the account lines."""
+        page = self._stack.get_visible_child_name()
+        state = self._busy_label.get_label() if page == "busy" else page
         rows = (self._row_name, self._row_id, self._row_photos, self._row_contacts)
-        return signed_in, [r.get_subtitle() or "" for r in rows]
+        return state, [r.get_subtitle() or "" for r in rows]
 
-    def _first_result(self, needs_window: bool) -> None:
-        """After the start-up check: show the window only when it is needed."""
+    @property
+    def signed_in(self) -> bool:
+        return self._stack.get_visible_child_name() == "account"
+
+    def _in_tray(self) -> bool:
+        """Cumulus lives in the tray: no window unless the user asks for one."""
+        app = self.get_application()
+        return isinstance(app, Application) and app.tray_available
+
+    def _first_result(self) -> None:
+        """After the start-up check: stay in the tray, signed in or not.
+
+        Signing in starts from the tray menu and opens only Apple's login
+        window. The small window is shown only if there is no tray at all.
+        """
         if not self._start_hidden:
             return
         self._start_hidden = False
-        app = self.get_application()
-        tray = lambda: isinstance(app, Application) and app.tray_available  # noqa: E731
-        if needs_window:
-            self.present()
-        elif not tray():
+        if not self._in_tray():
             # The tray host may still be answering: give it a moment, then
             # show the window if there is still no tray to live in.
-            GLib.timeout_add(2000, lambda: (None if tray() else self.present(), False)[1])
+            GLib.timeout_add(2000, lambda: (None if self._in_tray() else self.present(), False)[1])
 
     # -- tray ------------------------------------------------------------------
 
@@ -186,13 +200,25 @@ class MainWindow(Adw.ApplicationWindow):
         return True
 
     def toggle(self) -> None:
-        if self.get_visible():
+        page = self._stack.get_visible_child_name()
+        if page != "account" and not self.get_visible() and self._in_tray():
+            if page == "login":
+                self.start_login()  # nothing to show yet: straight to Apple's sign-in
+            # busy: the tray menu already says what is going on
+        elif self.get_visible():
             self.close()
         else:
             self.present()
 
     def _toast_msg(self, text: str) -> None:
-        self._toast.add_toast(Adw.Toast(title=text, timeout=5))
+        if self.get_visible() or not self._in_tray():
+            self._toast.add_toast(Adw.Toast(title=text, timeout=5))
+        else:
+            # Window hidden in the tray: a toast would never be seen.
+            app = self.get_application()
+            note = Gio.Notification.new(APP_NAME)
+            note.set_body(text)
+            app.send_notification("message", note)
 
     # -- flow ----------------------------------------------------------------
 
@@ -218,20 +244,37 @@ class MainWindow(Adw.ApplicationWindow):
                 self._show("login")
             else:
                 self._set_client(client)
-            self._first_result(needs_window=client is None or error is not None)
+            self._first_result()
 
         run_in_thread(work, done)
 
     def start_login(self) -> None:
-        self.present()
+        """From the tray: open only Apple's login window, no account window."""
+        if not self._in_tray():
+            self.present()
         self._on_login_clicked()
 
     def confirm_logout(self) -> None:
-        self.present()
+        if not self._in_tray():
+            self.present()
         self._confirm_logout()
 
     def _on_login_clicked(self, *_args) -> None:
-        LoginWindow(self, self._on_login_success).present()
+        if self._login is not None:
+            self._login.present()
+            return
+        parent = self if self.get_visible() else None
+        login = LoginWindow(parent, self._on_login_success, application=self.get_application())
+
+        def closed(*_a):
+            if self._login is login:
+                self._login = None
+            return False
+
+        login.connect("close-request", closed)
+        login.connect("destroy", closed)
+        self._login = login
+        login.present()
 
     def _on_login_success(self, cookies, user_agent: str) -> None:
         self._show("busy", _("Anmeldung wird übernommen …"))
@@ -248,6 +291,9 @@ class MainWindow(Adw.ApplicationWindow):
                 self._show("login")
             else:
                 self._set_client(client)
+                if not self.get_visible():
+                    self._toast_msg(_("Angemeldet. Dein Konto findest du im Menü des "
+                                      "Wolken-Symbols."))
 
         run_in_thread(work, done)
 
@@ -340,7 +386,9 @@ class MainWindow(Adw.ApplicationWindow):
         if hasattr(Adw, "AlertDialog"):  # libadwaita >= 1.5
             dialog = Adw.AlertDialog(heading=heading, body=body)
         else:
-            dialog = Adw.MessageDialog(transient_for=self, modal=True, heading=heading, body=body)
+            parent = self if self.get_visible() else None
+            dialog = Adw.MessageDialog(transient_for=parent, modal=parent is not None,
+                                       heading=heading, body=body)
         dialog.add_response("cancel", _("Abbrechen"))
         dialog.add_response("logout", _("Abmelden"))
         dialog.set_response_appearance("logout", Adw.ResponseAppearance.DESTRUCTIVE)
@@ -348,7 +396,8 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.set_close_response("cancel")
         dialog.connect("response", lambda _d, r: answered(r))
         if hasattr(Adw, "AlertDialog"):
-            dialog.present(self)
+            # Hidden in the tray: the question gets its own small window.
+            dialog.present(self if self.get_visible() else None)
         else:
             dialog.present()
 
@@ -412,10 +461,10 @@ class Application(Adw.Application):
     def tray_available(self) -> bool:
         return self._tray.available
 
-    def _tray_items(self, signed_in: bool, lines: list[str]) -> list[MenuItem]:
+    def _tray_items(self, state: str, lines: list[str]) -> list[MenuItem]:
         """Everything the account window offers, right in the tray menu."""
         win = self._main_window
-        if signed_in:
+        if state == "account":
             name, apple_id, photos, contacts = lines
             items = [MenuItem(text, enabled=False) for text in (name, apple_id, photos, contacts)
                      if text and text != "–"]
@@ -428,10 +477,15 @@ class Application(Adw.Application):
                 MenuItem(_("Über Cumulus"), self._show_about),
                 MenuItem(_("Abmelden …"), lambda: win().confirm_logout()),
             ]
-        else:
+        elif state == "login":
             items = [
                 MenuItem(_("Bei iCloud anmelden …"), lambda: win().start_login()),
-                MenuItem(_("Fenster anzeigen"), self._show_main),
+                MenuItem(separator=True),
+                MenuItem(_("Über Cumulus"), self._show_about),
+            ]
+        else:  # busy: checking the saved session, taking over a login, …
+            items = [
+                MenuItem(state, enabled=False),
                 MenuItem(separator=True),
                 MenuItem(_("Über Cumulus"), self._show_about),
             ]
@@ -439,19 +493,18 @@ class Application(Adw.Application):
 
     def refresh_tray(self) -> None:
         win = next((w for w in self.get_windows() if isinstance(w, MainWindow)), None)
-        state = win.tray_info() if win else (False, [])
-        signed_in, lines = state
-        key = (signed_in, tuple(lines))
+        state, lines = win.tray_info() if win else ("login", [])
+        key = (state, tuple(lines))
         if key != self._tray_state:
             self._tray_state = key
-            self._tray.set_items(self._tray_items(signed_in, lines))
+            self._tray.set_items(self._tray_items(state, lines))
 
     def _on_tray_available(self, available: bool) -> None:
         # Tray host gone (e.g. panel restarted without tray): never leave the
         # app running with no way back to it.
         if not available:
             win = self._main_window()
-            if not win.get_visible():
+            if not win.get_visible() and win._login is None:
                 win.present()
 
     def notify_hidden_once(self) -> None:
@@ -504,10 +557,14 @@ class Application(Adw.Application):
     def do_activate(self) -> None:
         win = next((w for w in self.get_windows() if isinstance(w, MainWindow)), None)
         if win is None:
-            # First start: stay in the tray if the saved session works.
+            # First start: always into the tray; sign-in is in its menu.
             MainWindow(self, start_hidden=True)
-        else:
+        elif win.get_visible():
             win.present()
+        else:
+            # Started again from the menu: signed in shows the account,
+            # signed out opens only Apple's sign-in.
+            win.toggle()
 
 
 def main(argv: list[str] | None = None) -> int:

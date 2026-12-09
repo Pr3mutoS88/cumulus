@@ -2,7 +2,7 @@
 APP_ID = "io.github.cumulus.Cumulus"
 APP_NAME = "Cumulus"
 APP_SLUG = "cumulus"  # package, command and folder name
-APP_VERSION = "0.6.0"
+APP_VERSION = "0.6.1"
 AUTHOR = "Maximilian Baumbach"
 COPYRIGHT_YEAR = "2026"
 WEBSITE = "https://pr3mutos88.github.io/cumulus/"
