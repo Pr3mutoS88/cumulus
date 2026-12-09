@@ -59,6 +59,9 @@ EN: dict[str, str] = {
     "Angemeldet. Dein Konto findest du im Menü des Wolken-Symbols.":
         "Signed in. Your account is in the menu of the cloud icon.",
     "Bei iCloud anmelden …": "Sign in to iCloud …",
+    "Angemeldet als {apple_id}": "Signed in as {apple_id}",
+    "Bei iCloud angemeldet": "Signed in to iCloud",
+    "Nicht angemeldet": "Not signed in",
     "Cumulus läuft im Hintergrund weiter": "Cumulus keeps running in the background",
     "Alles Wichtige findest du im Menü des Wolken-Symbols im Systembereich. "
     "Ganz beenden: dort „Beenden“ wählen.":

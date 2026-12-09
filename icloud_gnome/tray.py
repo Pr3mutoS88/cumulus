@@ -188,6 +188,43 @@ def icon_files(app_id: str, variant: str = "") -> list[str]:
     return found
 
 
+def icon_theme_path(paths: list[str], icon_name: str) -> str:
+    """The icon folder that holds ``icon_name`` as a themed icon, for IconThemePath.
+
+    With it the tray host finds the icon itself even when its own copy of the
+    icon theme does not know it yet (e.g. right after an update, before the
+    desktop rereads its icon cache): Cinnamon's tray then shows the red
+    "image missing" square instead of the cloud. Empty in a Flatpak, where the
+    host cannot read the app's own folders (it uses the exported icons there).
+    """
+    if os.path.exists("/.flatpak-info"):
+        return ""
+    for path in paths:
+        apps = os.path.dirname(path)
+        hicolor = os.path.dirname(os.path.dirname(apps))
+        if (os.path.basename(path) == f"{icon_name}.png" and os.path.basename(apps) == "apps"
+                and os.path.basename(hicolor) == "hicolor"):
+            return os.path.dirname(hicolor)
+    return ""
+
+
+def _argb_from_texture(path: str) -> tuple[int, int, bytes] | None:
+    """Fallback without GdkPixbuf: decode the PNG with GTK 4's own loader."""
+    try:
+        import gi
+        gi.require_version("Gdk", "4.0")
+        from gi.repository import Gdk
+        texture = Gdk.Texture.new_from_filename(path)
+        downloader = Gdk.TextureDownloader.new(texture)
+        downloader.set_format(Gdk.MemoryFormat.A8R8G8B8)
+        data, stride = downloader.download_bytes()
+    except (ImportError, ValueError, AttributeError, GLib.Error):
+        return None
+    w, h = texture.get_width(), texture.get_height()
+    raw = data.get_data()
+    return w, h, b"".join(raw[y * stride:y * stride + w * 4] for y in range(h))
+
+
 def argb_pixmaps(paths: list[str]) -> list[tuple[int, int, bytes]]:
     """PNG files as (width, height, ARGB32 big-endian) for IconPixmap."""
     try:
@@ -195,12 +232,15 @@ def argb_pixmaps(paths: list[str]) -> list[tuple[int, int, bytes]]:
         gi.require_version("GdkPixbuf", "2.0")
         from gi.repository import GdkPixbuf
     except (ImportError, ValueError):
-        return []
+        return [p for p in map(_argb_from_texture, paths) if p]
     out = []
     for path in paths:
         try:
             pb = GdkPixbuf.Pixbuf.new_from_file(path)
         except GLib.Error:
+            fallback = _argb_from_texture(path)
+            if fallback:
+                out.append(fallback)
             continue
         if not pb.get_has_alpha():
             pb = pb.add_alpha(False, 0, 0, 0)
@@ -223,7 +263,9 @@ class Tray:
                  on_activate: Callable[[], None], items: list[MenuItem]) -> None:
         self.available = False
         self._app_id, self._title, self._icon_name = app_id, title, icon_name
+        self._theme_path = icon_theme_path(icon_files, icon_name)
         self._pixmaps = argb_pixmaps(icon_files)
+        self._tooltip = ""
         self._on_activate = on_activate
         self._items = items
         self._flat = number_items(items)
@@ -281,9 +323,18 @@ class Tray:
     def set_icon(self, icon_name: str, icon_files: list[str]) -> None:
         """Swap the icon (e.g. light/dark panel) and tell the tray host."""
         self._icon_name = icon_name
+        self._theme_path = icon_theme_path(icon_files, icon_name)
         self._pixmaps = argb_pixmaps(icon_files)
         if self._conn:
             self._conn.emit_signal(None, ITEM_PATH, "org.kde.StatusNotifierItem", "NewIcon", None)
+
+    def set_tooltip(self, text: str) -> None:
+        """The line under the title when the mouse rests on the icon."""
+        if text == self._tooltip:
+            return
+        self._tooltip = text
+        if self._conn:
+            self._conn.emit_signal(None, ITEM_PATH, "org.kde.StatusNotifierItem", "NewToolTip", None)
 
     # -- watcher -------------------------------------------------------------
 
@@ -319,9 +370,10 @@ class Tray:
             "Status": GLib.Variant("s", "Active"),
             "WindowId": GLib.Variant("i", 0),
             "IconName": GLib.Variant("s", self._icon_name),
-            "IconThemePath": GLib.Variant("s", ""),
+            "IconThemePath": GLib.Variant("s", self._theme_path),
             "IconPixmap": pix,
-            "ToolTip": GLib.Variant("(sa(iiay)ss)", (self._icon_name, [], self._title, "")),
+            "ToolTip": GLib.Variant("(sa(iiay)ss)", (self._icon_name, [],
+                                                    self._title, self._tooltip)),
             "ItemIsMenu": GLib.Variant("b", False),
             "Menu": GLib.Variant("o", MENU_PATH),
         }

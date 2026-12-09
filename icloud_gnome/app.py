@@ -44,6 +44,19 @@ def tray_icon_variant(style: str, panel_dark: bool) -> str:
     return "panel-dark" if panel_dark else "panel-light"
 
 
+def tray_tooltip(state: str, lines: list[str] | tuple[str, ...], upload_status: str = "") -> str:
+    """What the tray icon says when the mouse rests on it: signed in or not."""
+    if upload_status:
+        return upload_status
+    if state == "account":
+        apple_id = lines[1] if len(lines) > 1 and lines[1] not in ("", "–", "…") else ""
+        return (_("Angemeldet als {apple_id}").format(apple_id=apple_id) if apple_id
+                else _("Bei iCloud angemeldet"))
+    if state == "login":
+        return _("Nicht angemeldet")
+    return state  # busy text, e.g. "Gespeicherte Sitzung wird geprüft …"
+
+
 def upload_summary(done: list[str], failed: list[tuple[str, str]]) -> str:
     """One line for the notification after an upload."""
     if failed and not done:
@@ -822,6 +835,7 @@ class Application(Adw.Application):
         if force or key != self._tray_state:
             self._tray_state = key
             self._tray.set_items(self._tray_items(state, lines, upload_status))
+            self._tray.set_tooltip(tray_tooltip(state, lines, upload_status))
 
     def _on_tray_available(self, available: bool) -> None:
         # Tray host gone (e.g. panel restarted without tray): never leave the
