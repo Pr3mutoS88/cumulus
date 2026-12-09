@@ -222,3 +222,22 @@ def test_theme_path_and_tooltip_on_bus(host):
         assert get("ToolTip")[2:] == ("App", "Nicht angemeldet")
     finally:
         t.stop()
+
+
+def test_announces_again_after_registering(host, monkeypatch):
+    """A tray host that missed the first answer (busy start-up) reads again."""
+    conn, _registered = host
+    monkeypatch.setattr(tray, "ANNOUNCE_DELAYS", (1,))
+    t = tray.Tray("io.example.App", "App", "io.example.App", [], lambda: None, [])
+    signals = []
+    sub = conn.signal_subscribe(None, "org.kde.StatusNotifierItem", None, tray.ITEM_PATH, None,
+                                Gio.DBusSignalFlags.NONE, lambda *a: signals.append(a[4]))
+    t.start()
+    try:
+        assert spin(lambda: t.available)
+        assert spin(lambda: "NewStatus" in signals, timeout=3.0)
+        assert {"NewIcon", "NewToolTip", "NewStatus", "NewMenu"} <= set(signals)
+        assert t._announce_ids == []
+    finally:
+        conn.signal_unsubscribe(sub)
+        t.stop()
