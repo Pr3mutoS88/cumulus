@@ -66,6 +66,6 @@ jobs:
           V=${{ steps.v.outputs.version }}
           gh release create "v$V" "dist/cumulus_${V}_all.deb" \
             --target "$GITHUB_SHA" --title "Cumulus $V" \
-            --notes-file "release-notes/$V.md" --prerelease
+            --notes-file "release-notes/$V.md" --latest
         env:
           GH_TOKEN: ${{ github.token }}

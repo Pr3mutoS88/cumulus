@@ -25,6 +25,14 @@ stage() {
         mkdir -p "$dest$prefix/share/icons/hicolor/$size/apps"
         cp "$d/app.png" "$dest$prefix/share/icons/hicolor/$size/apps/$ID.png"
     done
+    # One-colour tray icons for dark and light panels.
+    for d in "$PKG"/icons/tray/*; do
+        size=$(basename "$d")
+        mkdir -p "$dest$prefix/share/icons/hicolor/$size/apps"
+        for variant in panel-dark panel-light; do
+            cp "$d/$variant.png" "$dest$prefix/share/icons/hicolor/$size/apps/$ID-$variant.png"
+        done
+    done
 }
 
 build_deb() {

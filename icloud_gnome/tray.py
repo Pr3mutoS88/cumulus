@@ -13,7 +13,7 @@ its normal window behaviour.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from gi.repository import Gio, GLib
@@ -110,32 +110,80 @@ class MenuItem:
     callback: Callable[[], None] | None = None
     enabled: bool = True
     separator: bool = False
+    children: list["MenuItem"] = field(default_factory=list)
+    toggle: str = ""        # "", "checkmark" or "radio"
+    checked: bool = False
 
     def props(self) -> dict[str, GLib.Variant]:
         if self.separator:
             return {"type": GLib.Variant("s", "separator")}
-        return {"label": GLib.Variant("s", self.label),
-                "enabled": GLib.Variant("b", self.enabled),
-                "visible": GLib.Variant("b", True)}
+        # "_" would mark a keyboard shortcut letter: show it as it is.
+        props = {"label": GLib.Variant("s", self.label.replace("_", "__")),
+                 "enabled": GLib.Variant("b", self.enabled),
+                 "visible": GLib.Variant("b", True)}
+        if self.children:
+            props["children-display"] = GLib.Variant("s", "submenu")
+        if self.toggle:
+            props["toggle-type"] = GLib.Variant("s", self.toggle)
+            props["toggle-state"] = GLib.Variant("i", 1 if self.checked else 0)
+        return props
 
 
-def layout_variant(items: list[MenuItem]) -> GLib.Variant:
-    """The whole menu as dbusmenu layout: root id 0, items 1..n."""
-    children = [GLib.Variant("(ia{sv}av)", (i, item.props(), []))
-                for i, item in enumerate(items, start=1)]
+def number_items(items: list[MenuItem]) -> dict[int, MenuItem]:
+    """Ids for every item, submenus included: 1..n in menu order (0 is the root)."""
+    flat: dict[int, MenuItem] = {}
+
+    def walk(level: list[MenuItem]) -> None:
+        for item in level:
+            flat[len(flat) + 1] = item
+            walk(item.children)
+
+    walk(items)
+    return flat
+
+
+def layout_variant(items: list[MenuItem], parent_id: int = 0) -> GLib.Variant:
+    """The menu (or the submenu ``parent_id``) as dbusmenu layout.
+
+    Root id 0; items numbered as number_items.
+    """
+    counter = [0]
+    found: list[GLib.Variant] = []
+
+    def node(item: MenuItem) -> GLib.Variant:
+        counter[0] += 1
+        item_id = counter[0]
+        kids = [node(child) for child in item.children]
+        v = GLib.Variant("(ia{sv}av)", (item_id, item.props(), kids))
+        if item_id == parent_id:
+            found.append(v)
+        return v
+
+    children = [node(item) for item in items]
+    if found:
+        return found[0]
     root = {"children-display": GLib.Variant("s", "submenu")}
     return GLib.Variant("(ia{sv}av)", (0, root, children))
 
 
-def icon_files(app_id: str) -> list[str]:
-    """The app icon as PNG, installed (.deb, Flatpak) or in the source tree."""
+def icon_files(app_id: str, variant: str = "") -> list[str]:
+    """The tray icon as PNG files, installed (.deb, Flatpak) or in the source tree.
+
+    variant "": the coloured app icon; "panel-dark" / "panel-light": the
+    one-colour cloud for dark or light panels.
+    """
     here = os.path.dirname(os.path.abspath(__file__))
+    name = f"{app_id}-{variant}" if variant else app_id
     found = []
-    for size in ("32x32", "64x64"):
-        candidates = [os.path.join(d, "icons", "hicolor", size, "apps", f"{app_id}.png")
+    for size in ("22x22", "32x32", "48x48", "64x64"):
+        candidates = [os.path.join(d, "icons", "hicolor", size, "apps", f"{name}.png")
                       for d in GLib.get_system_data_dirs()]
-        candidates.append(os.path.join(here, "..", "packaging", "icons", "hicolor", size,
-                                       "apps", "app.png"))
+        if variant:
+            candidates.append(os.path.join(here, "..", "packaging", "icons", "tray", size,
+                                           f"{variant}.png"))
+        else:
+            candidates.append(os.path.join(here, "..", "packaging", "icons", "hicolor", size,
+                                           "apps", "app.png"))
         found += [p for p in candidates if os.path.isfile(p)][:1]
     return found
 
@@ -178,6 +226,7 @@ class Tray:
         self._pixmaps = argb_pixmaps(icon_files)
         self._on_activate = on_activate
         self._items = items
+        self._flat = number_items(items)
         self._revision = 1
         self._conn: Gio.DBusConnection | None = None
         self._ids: list[int] = []
@@ -223,10 +272,18 @@ class Tray:
 
     def set_items(self, items: list[MenuItem]) -> None:
         self._items = items
+        self._flat = number_items(items)
         self._revision += 1
         if self._conn:
             self._conn.emit_signal(None, MENU_PATH, "com.canonical.dbusmenu", "LayoutUpdated",
                                    GLib.Variant("(ui)", (self._revision, 0)))
+
+    def set_icon(self, icon_name: str, icon_files: list[str]) -> None:
+        """Swap the icon (e.g. light/dark panel) and tell the tray host."""
+        self._icon_name = icon_name
+        self._pixmaps = argb_pixmaps(icon_files)
+        if self._conn:
+            self._conn.emit_signal(None, ITEM_PATH, "org.kde.StatusNotifierItem", "NewIcon", None)
 
     # -- watcher -------------------------------------------------------------
 
@@ -288,24 +345,24 @@ class Tray:
     def _item_props(self, item_id: int) -> dict:
         if item_id == 0:
             return {"children-display": GLib.Variant("s", "submenu")}
-        if 1 <= item_id <= len(self._items):
-            return self._items[item_id - 1].props()
-        return {}
+        item = self._flat.get(item_id)
+        return item.props() if item else {}
 
     def _clicked(self, item_id: int, event: str) -> None:
-        if event != "clicked" or not 1 <= item_id <= len(self._items):
+        item = self._flat.get(item_id)
+        if event != "clicked" or item is None:
             return
-        item = self._items[item_id - 1]
         if item.enabled and item.callback:
             GLib.idle_add(lambda: (item.callback(), GLib.SOURCE_REMOVE)[1])
 
     def _menu_call(self, _conn, _sender, _path, _iface, method, params, invocation):
         if method == "GetLayout":
-            layout = layout_variant(self._items)
+            parent_id, _depth, _names = params.unpack()
+            layout = layout_variant(self._items, parent_id)
             invocation.return_value(GLib.Variant.new_tuple(GLib.Variant("u", self._revision), layout))
         elif method == "GetGroupProperties":
             ids, _names = params.unpack()
-            ids = ids or list(range(len(self._items) + 1))
+            ids = ids or [0, *self._flat]
             invocation.return_value(GLib.Variant("(a(ia{sv}))", ([(i, self._item_props(i)) for i in ids],)))
         elif method == "GetProperty":
             item_id, name = params.unpack()
