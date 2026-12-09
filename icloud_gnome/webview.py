@@ -71,9 +71,9 @@ class AppleWebWindow(Adw.Window):
         self._view.connect("load-failed", self._on_load_failed)
 
         self.toasts = Adw.ToastOverlay(child=self._view)
-        toolbar = Adw.ToolbarView(content=self.toasts)
-        toolbar.add_top_bar(self.header)
-        self.set_content(toolbar)
+        self.toolbar = Adw.ToolbarView(content=self.toasts)
+        self.toolbar.add_top_bar(self.header)
+        self.set_content(self.toolbar)
         self.connect("close-request", self._on_close_request)
 
         self._install_content_filter()

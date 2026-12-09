@@ -8,13 +8,16 @@ the embedded login view and only the resulting session cookies are used here.
 from __future__ import annotations
 
 import json
+import mimetypes
+import os
+import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable, Iterable, Iterator
 
 from . import cookies as ck
 from . import netsec
@@ -86,6 +89,7 @@ class ICloudClient:
         body: Any = None,
         content_type: str = "application/json",
         timeout: float = 30,
+        length: int | None = None,
     ) -> Any:
         if params:
             sep = "&" if "?" in url else "?"
@@ -97,7 +101,9 @@ class ICloudClient:
         except netsec.ForbiddenDestination as e:
             raise ICloudError(e.reason) from None
         data = None
-        if body is not None:
+        if length is not None:
+            data = body  # streamed in chunks (uploads); length known up front
+        elif body is not None:
             data = body if isinstance(body, bytes) else json.dumps(body).encode()
         req = urllib.request.Request(url, data=data, method=method)
         req.add_header("Origin", HOME_URL)
@@ -106,6 +112,8 @@ class ICloudClient:
         req.add_header("Accept", "application/json, text/plain, */*")
         if data is not None:
             req.add_header("Content-Type", content_type)
+        if length is not None:
+            req.add_header("Content-Length", str(length))
         try:
             with self._opener.open(req, timeout=timeout) as resp:
                 raw = resp.read()
@@ -243,6 +251,125 @@ class ICloudClient:
     def contact_count(self) -> int:
         # Only needs the entries, not phone numbers: less data over the wire.
         return len(self.contacts(include_phone_numbers=False))
+
+
+    # -- iCloud Drive upload ---------------------------------------------------
+
+    def drive_root(self) -> tuple[str, str]:
+        """(docwsid, zone) of the top level of iCloud Drive."""
+        data = self._request(
+            "POST", self.service_url("drivews") + "/retrieveItemDetailsInFolders",
+            params=self.params, body=[{"drivewsid": DRIVE_ROOT, "partialData": False}])
+        try:
+            node = data[0]
+            return str(node["docwsid"]), str(node.get("zone") or DRIVE_ZONE)
+        except (KeyError, IndexError, TypeError) as e:
+            raise ICloudError(_("iCloud Drive antwortet unerwartet")) from e
+
+    def upload_file(self, path: str,
+                    progress: Callable[[int, int], None] | None = None) -> str:
+        """Upload one local file to the top level of iCloud Drive. Returns its name.
+
+        Same three steps as icloud.com (and pyicloud): ask for an upload slot,
+        send the bytes there, then add the file to the folder. ``progress`` is
+        called with (bytes sent, total) from this (worker) thread.
+        """
+        name = os.path.basename(path)
+        size = os.path.getsize(path)
+        content_type = mimetypes.guess_type(name)[0] or ""
+        self.ensure_web_access("iclouddrive")  # no-op without ADP
+        docws = self.service_url("docws")
+        folder_id, zone = self.drive_root()
+        params = dict(self.params, token=self._validate_token())
+
+        slot = self._request(
+            "POST", f"{docws}/ws/{zone}/upload/web", params=params, content_type="text/plain",
+            body={"filename": name, "type": "FILE", "content_type": content_type, "size": size})
+        try:
+            document_id, upload_url = slot[0]["document_id"], slot[0]["url"]
+        except (KeyError, IndexError, TypeError) as e:
+            raise ICloudError(_("iCloud Drive antwortet unerwartet")) from e
+
+        boundary, head, tail = multipart_frame(name, content_type)
+        with open(path, "rb") as f:
+            answer = self._request(
+                "POST", upload_url, body=stream_file(f, head, tail, size, progress),
+                length=len(head) + size + len(tail), timeout=120,
+                content_type=f"multipart/form-data; boundary={boundary}")
+        try:
+            info = answer["singleFile"]
+            data = {"signature": info["fileChecksum"], "wrapping_key": info["wrappingKey"],
+                    "reference_signature": info["referenceChecksum"], "size": info["size"]}
+        except (KeyError, TypeError) as e:
+            raise ICloudError(_("iCloud Drive antwortet unerwartet")) from e
+        if info.get("receipt"):  # missing for empty files
+            data["receipt"] = info["receipt"]
+
+        now = int(time.time() * 1000)
+        mtime = int(os.path.getmtime(path) * 1000)
+        self._request("POST", f"{docws}/ws/{zone}/update/documents", params=params,
+                      content_type="text/plain", body={
+                          "data": data,
+                          "command": "add_file",
+                          "create_short_guid": True,
+                          "document_id": document_id,
+                          "path": {"starting_document_id": folder_id, "path": name},
+                          "allow_conflict": True,
+                          "file_flags": {"is_writable": True, "is_executable": False,
+                                         "is_hidden": False},
+                          "mtime": mtime,
+                          "btime": now,
+                      })
+        return name
+
+    def _validate_token(self) -> str:
+        for c in self.jar:
+            if c.name == "X-APPLE-WEBAUTH-VALIDATE" and c.value:
+                match = re.search(r"\bt=([^:]+)", c.value)
+                if match:
+                    return match.group(1)
+        raise SessionExpired(_("Kein Sitzungs-Cookie vorhanden"))
+
+
+DRIVE_ZONE = "com.apple.CloudDocs"
+DRIVE_ROOT = f"FOLDER::{DRIVE_ZONE}::root"
+CHUNK = 256 * 1024
+
+
+def multipart_frame(name: str, content_type: str) -> tuple[str, bytes, bytes]:
+    """Boundary, the bytes before the file and the bytes after it (one file field)."""
+    boundary = uuid.uuid4().hex
+    # Like browsers: only quote, CR and LF are escaped in the file name.
+    quoted = name.replace("\r", "%0D").replace("\n", "%0A").replace('"', "%22")
+    head = (f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{quoted}"; filename="{quoted}"\r\n'
+            f"Content-Type: {content_type or 'application/octet-stream'}\r\n\r\n").encode()
+    tail = f"\r\n--{boundary}--\r\n".encode()
+    return boundary, head, tail
+
+
+def stream_file(f, head: bytes, tail: bytes, size: int,
+                progress: Callable[[int, int], None] | None = None) -> Iterable[bytes]:
+    """The multipart body in chunks, so big videos never sit in memory at once."""
+
+    def chunks() -> Iterator[bytes]:
+        yield head
+        sent = 0
+        while True:
+            block = f.read(CHUNK)
+            if not block:
+                break
+            sent += len(block)
+            if sent > size:
+                raise ICloudError(_("Datei hat sich beim Hochladen verändert"))
+            yield block
+            if progress:
+                progress(sent, size)
+        if sent != size:
+            raise ICloudError(_("Datei hat sich beim Hochladen verändert"))
+        yield tail
+
+    return chunks()
 
 
 def parse_account(data: dict) -> AccountInfo:

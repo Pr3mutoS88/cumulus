@@ -114,3 +114,74 @@ def test_pixmap_is_argb():
         pytest.skip("GdkPixbuf fehlt")
     w, h, data = pix[0]
     assert (w, h) == (32, 32) and len(data) == 32 * 32 * 4
+
+
+def test_submenu_toggles_and_icon(host):
+    conn, _registered = host
+    clicks = []
+    t = tray.Tray("io.example.App", "App", "io.example.App", [], lambda: None, items=[
+        tray.MenuItem("Öffnen", lambda: clicks.append("open")),
+        tray.MenuItem("Einstellungen", children=[
+            tray.MenuItem("Ordner: ~/my_files", enabled=False),
+            tray.MenuItem("Autostart", lambda: clicks.append("auto"), toggle="checkmark", checked=True),
+            tray.MenuItem("Hell", lambda: clicks.append("hell"), toggle="radio"),
+        ]),
+        tray.MenuItem("Beenden", lambda: clicks.append("quit")),
+    ])
+    t.start()
+    try:
+        assert spin(lambda: t.available)
+
+        def call(path, iface, method, args, reply):
+            box = []
+            conn.call(t._bus_name, path, iface, method, args, GLib.VariantType(reply),
+                      Gio.DBusCallFlags.NONE, 2000, None,
+                      lambda c, r: box.append(c.call_finish(r)))
+            assert spin(lambda: box)
+            return box[0].unpack()
+
+        _rev, (_root, _props, children) = call(
+            tray.MENU_PATH, "com.canonical.dbusmenu", "GetLayout",
+            GLib.Variant("(iias)", (0, -1, [])), "(u(ia{sv}av))")
+        assert [c[0] for c in children] == [1, 2, 6]
+        sub_id, sub_props, sub = children[1]
+        assert sub_props["children-display"] == "submenu"
+        assert [c[0] for c in sub] == [3, 4, 5]
+        assert sub[0][1]["label"] == "Ordner: ~/my__files"  # "_" is no shortcut marker
+        assert sub[1][1]["toggle-type"] == "checkmark" and sub[1][1]["toggle-state"] == 1
+        assert sub[2][1]["toggle-type"] == "radio" and sub[2][1]["toggle-state"] == 0
+
+        # Asking for the submenu alone.
+        _rev, (root_id, _p, kids) = call(
+            tray.MENU_PATH, "com.canonical.dbusmenu", "GetLayout",
+            GLib.Variant("(iias)", (2, -1, [])), "(u(ia{sv}av))")
+        assert root_id == 2 and len(kids) == 3
+
+        (props,) = call(tray.MENU_PATH, "com.canonical.dbusmenu", "GetGroupProperties",
+                        GLib.Variant("(aias)", ([4], [])), "(a(ia{sv}))")
+        assert props[0][1]["label"] == "Autostart"
+
+        for item_id in (4, 3, 6):
+            call(tray.MENU_PATH, "com.canonical.dbusmenu", "Event",
+                 GLib.Variant("(isvu)", (item_id, "clicked", GLib.Variant("s", ""), 0)), "()")
+        assert spin(lambda: len(clicks) == 2)
+        assert clicks == ["auto", "quit"]
+
+        signals = []
+        sub_id = conn.signal_subscribe(None, "org.kde.StatusNotifierItem", "NewIcon", tray.ITEM_PATH,
+                                       None, Gio.DBusSignalFlags.NONE,
+                                       lambda *a: signals.append(a[4]))
+        t.set_icon("io.example.App-panel-light", [])
+        assert spin(lambda: signals)
+        conn.signal_unsubscribe(sub_id)
+        (name,) = call(tray.ITEM_PATH, "org.freedesktop.DBus.Properties", "Get",
+                       GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", "IconName")), "(v)")
+        assert name == "io.example.App-panel-light"
+    finally:
+        t.stop()
+
+
+def test_tray_icon_files_exist():
+    for variant in ("", "panel-dark", "panel-light"):
+        files = tray.icon_files("io.github.cumulus.Cumulus", variant)
+        assert len(files) == (3 if variant == "" else 4), variant  # no 22×22 app icon

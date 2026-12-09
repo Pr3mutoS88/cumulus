@@ -18,7 +18,22 @@
   <launchable type="desktop-id">@ID@.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="@VERSION@" date="@DATE@">
+    <release version="@VERSION@" date="@DATE@" type="stable">
+      <description>
+        <p>Cumulus 1.0: quick links to Photos, iCloud Drive, Mail, Notes and Calendar in the tray menu; desktop notifications when a download is done or the sign-in has expired; drag files onto the iCloud window to upload them to iCloud Drive; settings in the tray menu for the download folder and autostart; the iCloud window remembers its size and position; the tray icon matches light and dark panels.</p>
+      </description>
+    </release>
+    <release version="0.6.1" date="2026-12-09">
+      <description>
+        <p>Starts in the tray only; signing in opens only Apple's sign-in window.</p>
+      </description>
+    </release>
+    <release version="0.6.0" date="2026-12-08">
+      <description>
+        <p>Updates through the update manager via Cumulus' own signed package source.</p>
+      </description>
+    </release>
+    <release version="0.5.1" date="2026-12-08">
       <description>
         <p>Downloads from Photos and iCloud Drive now work and go to the Downloads folder.</p>
       </description>

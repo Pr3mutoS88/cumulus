@@ -19,6 +19,10 @@ finish-args:
   - --socket=fallback-x11
   - --device=dri
   - --filesystem=xdg-download
+  # Autostart-Eintrag (Häkchen „Beim Anmelden am Computer starten“). Andere
+  # Download-Ordner und Dateien zum Hochladen gibt der Dateidialog (Portal)
+  # einzeln frei.
+  - --filesystem=xdg-config/autostart:create
   # Symbol im Systembereich (StatusNotifierItem)
   - --talk-name=org.kde.StatusNotifierWatcher
   - --own-name=org.kde.StatusNotifierItem-*

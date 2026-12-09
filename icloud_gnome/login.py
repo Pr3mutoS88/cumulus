@@ -28,14 +28,16 @@ LoginCallback = Callable[[list[ck.StoredCookie], str], None]
 
 
 class LoginWindow(AppleWebWindow):
-    def __init__(self, parent: Gtk.Window, on_success: LoginCallback) -> None:
+    def __init__(self, parent: Gtk.Window | None, on_success: LoginCallback,
+                 application: Gtk.Application | None = None) -> None:
         self._on_success = on_success
         self._done = False
         self._poll_id = 0
         super().__init__(
             _("Bei Apple anmelden"),
             transient_for=parent,
-            modal=True,
+            modal=parent is not None,
+            application=application,
             default_width=520,
             default_height=720,
         )

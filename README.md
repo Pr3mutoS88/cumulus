@@ -1,16 +1,35 @@
-# Cumulus – Login-Prototyp (Phase 0)
+# Cumulus 1.0
 
 **Projektseite:** https://pr3mutos88.github.io/cumulus/
 
 > **Hinweis:** Cumulus ist ein inoffizielles Projekt und steht in keiner
 > Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc.
 
-Dieser Prototyp prüft nur eine Frage: **Trägt der Login-Weg?** Also: Kann man
-sich auf Apples eigener Seite in einem eingebetteten Fenster anmelden, und kann
-die App danach mit dieser Sitzung auf Fotos und Kontakte zugreifen?
+Cumulus bringt iCloud auf den Linux-Desktop: Anmeldung auf Apples eigener
+Seite, die Sitzung im Schlüsselbund, und icloud.com in einem abgeschotteten
+Fenster. Dazu kommt, was ein Browser-Tab nicht kann:
 
-Wenn alles klappt, zeigt die App deinen Namen, deine Apple-ID, die Anzahl deiner
-Fotos und die Anzahl deiner Kontakte.
+- **Schnellzugriff im Systembereich:** Fotos, iCloud Drive, Mail, Notizen und
+  Kalender als Einträge im Menü des Wolken-Symbols, sie öffnen gleich die
+  richtige Ansicht.
+- **Desktop-Meldungen:** wenn ein Download fertig ist (mit „Ordner öffnen“) und
+  wenn die Anmeldung abgelaufen ist (mit „Neu anmelden“). Die Sitzung wird dafür
+  alle 20 Minuten im Hintergrund geprüft.
+- **Hochladen per Drag & Drop:** Dateien aufs iCloud-Fenster ziehen, sie landen
+  in der obersten Ebene von iCloud Drive. Ohne Fenster geht es über „Dateien
+  nach iCloud Drive hochladen …“ im Menü. Der Fortschritt steht im Menü.
+- **Einstellungen im Menü:** Download-Ordner wählen und „Beim Anmelden am
+  Computer starten“ per Häkchen (Eintrag in `~/.config/autostart`).
+- **Fenster merken:** Größe, Vollbild und (unter X11, also z. B. Linux Mint
+  Cinnamon) Position des iCloud-Fensters bleiben erhalten. Wayland lässt Apps
+  ihre Position nicht setzen, dort merkt sich Cumulus nur die Größe.
+- **Hell/Dunkel-Symbol:** Das Wolken-Symbol ist weiß auf dunklen und dunkel auf
+  hellen Leisten und wechselt mit, wenn du das Design änderst. Unter
+  Einstellungen → Symbol im Systembereich lässt es sich auch fest einstellen
+  (auch farbig wie bisher).
+
+Einstellungen liegen in `~/.config/cumulus/settings.json` (nur für dich
+lesbar, keine Zugangsdaten).
 
 ## Sprache
 
@@ -44,14 +63,19 @@ Systemsprache: Deutsch, wenn sie Deutsch ist, sonst Englisch. Zum Ausprobieren:
   Fotos, iCloud Drive usw. in einem eigenen Fenster, ohne neue Anmeldung. Es
   gelten dieselben Schutzregeln wie beim Anmeldefenster (flüchtig, nur Apple,
   Inhaltsfilter). Die gespeicherte Sitzung wird dem Fenster nur im Arbeitsspeicher
-  übergeben. Downloads landen im Ordner „Downloads“.
-- **Symbol im Systembereich (Tray):** Cumulus lebt im Systembereich. Klappt
-  die gespeicherte Anmeldung, startet die App ganz ohne Fenster. Das Menü des
+  übergeben. Downloads landen im Ordner „Downloads“ (oder dem gewählten Ordner).
+- **Hochladen:** Gezogene Dateien schickt Cumulus selbst an iCloud Drive, über
+  dieselben drei Schritte wie icloud.com (Platz anfragen, Datei senden, Datei
+  eintragen). Auch das geht nur an Apple-Server über HTTPS; ein Ziel außerhalb
+  von Apple wird abgelehnt, bevor ein Byte gesendet wird.
+- **Symbol im Systembereich (Tray):** Cumulus lebt im Systembereich. Die App
+  startet immer ganz ohne Fenster, auch wenn du noch nicht angemeldet bist.
+  Angemeldet wird über „Bei iCloud anmelden …“ im Menü des Wolken-Symbols
+  (oder einen Klick auf das Symbol): Dann öffnet sich nur Apples Anmeldefenster. Das Menü des
   Wolken-Symbols zeigt Name, Apple-ID, Fotos und Kontakte und bietet „iCloud
   öffnen“, „Neu laden“, „Kontofenster anzeigen“, „Über Cumulus“, „Abmelden …“
   und „Beenden“. Das Kontofenster ist optional; ein Klick auf das Symbol zeigt
-  oder versteckt es, Schließen versteckt es nur. Zum Anmelden öffnet sich das
-  Fenster von selbst. Ganz beenden geht auch mit Strg+Q oder über das Hauptmenü. Gibt es
+  oder versteckt es, Schließen versteckt es nur. Ganz beenden geht auch mit Strg+Q oder über das Hauptmenü. Gibt es
   keinen Systembereich, schließt das Fenster wie gewohnt.
 - **Abmelden …** (im Hauptmenü ☰ und unten im Kontofenster) fragt vorher nach,
   beendet dann die Sitzung bei Apple und löscht den Schlüsselbund-Eintrag.
@@ -68,7 +92,7 @@ sudo apt update && sudo apt install cumulus
 ```
 
 Oder die fertige `.deb` unter **Releases** auf GitHub herunterladen und mit
-Doppelklick installieren (`sudo apt install ./cumulus_0.6.0_all.deb`). Ab
+Doppelklick installieren (`sudo apt install ./cumulus_1.0.0_all.deb`). Ab
 Version 0.6.0 bringt das Paket die Paketquelle selbst mit, Updates kommen
 also auch so automatisch.
 
@@ -160,9 +184,12 @@ einzelner, folgenloser Aufruf.
 | `icloud_gnome/tray.py` | Symbol im Systembereich (StatusNotifierItem über D-Bus) |
 | `icloud_gnome/icloud_window.py` | Fenster „iCloud öffnen“ (icloud.com mit gespeicherter Sitzung) |
 | `icloud_gnome/keyring.py` | Sitzung im GNOME-Schlüsselbund (libsecret) |
-| `icloud_gnome/client.py` | iCloud-Webdienste (validate, Fotos, Kontakte, ADP) |
+| `icloud_gnome/client.py` | iCloud-Webdienste (validate, Fotos, Kontakte, Hochladen, ADP) |
 | `icloud_gnome/cookies.py` | Cookie-Umwandlung WebKit ↔ Python |
 | `packaging/` | .deb-Bau, Flatpak-Manifest, Startmenü-Eintrag, Logo |
+| `icloud_gnome/settings.py` | Einstellungen (Download-Ordner, Fenster, Symbol) und Autostart |
+| `icloud_gnome/theme.py` | Erkennt, ob die Leiste hell oder dunkel ist |
+| `icloud_gnome/winpos.py` | Fensterposition unter X11 |
 | `icloud_gnome/i18n.py` | Deutsche und englische Texte der Oberfläche |
 | `icloud_gnome/netsec.py` | Netzwerk-Absicherung (TLS, Proxy, Weiterleitungen, Inhaltsfilter) |
 | `tests/` | Tests mit nachgebildeten Apple-Antworten |

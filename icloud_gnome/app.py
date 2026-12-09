@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 from typing import Any, Callable
 
@@ -11,14 +12,52 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from . import keyring  # noqa: E402
+from . import keyring, settings  # noqa: E402
 from . import cookies as ck  # noqa: E402
-from .client import ICloudClient, SessionExpired  # noqa: E402
-from .config import APP_ID, APP_NAME, APP_VERSION, AUTHOR, COPYRIGHT_YEAR, ISSUE_URL, WEBSITE  # noqa: E402
+from .client import ICloudClient, ICloudError, SessionExpired  # noqa: E402
+from .config import (APP_ID, APP_NAME, APP_VERSION, AUTHOR, COPYRIGHT_YEAR,  # noqa: E402
+                     ICLOUD_APPS, ISSUE_URL, WEBSITE)
 from .i18n import _  # noqa: E402
 from .icloud_window import ICloudWindow  # noqa: E402
 from .login import SESSION_COOKIE, LoginWindow  # noqa: E402
+from .theme import PanelTheme  # noqa: E402
 from .tray import MenuItem, Tray, icon_files  # noqa: E402
+
+# How often a signed-in session is checked in the background, so an expired
+# sign-in is noticed (and announced) even while nothing else happens.
+SESSION_CHECK_SECONDS = 20 * 60
+
+
+def app_label(key: str) -> str:
+    return {"photos": _("Fotos"), "iclouddrive": _("iCloud Drive"), "mail": _("Mail"),
+            "notes": _("Notizen"), "calendar": _("Kalender")}[key]
+
+
+def tray_icon_variant(style: str, panel_dark: bool) -> str:
+    """Which tray icon to show: "" (coloured), "panel-dark" or "panel-light"."""
+    if style == "color":
+        return ""
+    if style == "light":
+        return "panel-light"  # dark cloud, for light panels
+    if style == "dark":
+        return "panel-dark"   # white cloud, for dark panels
+    return "panel-dark" if panel_dark else "panel-light"
+
+
+def upload_summary(done: list[str], failed: list[tuple[str, str]]) -> str:
+    """One line for the notification after an upload."""
+    if failed and not done:
+        name, error = failed[0]
+        if len(failed) == 1:
+            return _("„{name}“ konnte nicht hochgeladen werden: {error}").format(name=name, error=error)
+        return _("{n} Dateien konnten nicht hochgeladen werden: {error}").format(n=len(failed), error=error)
+    if len(done) == 1:
+        text = _("„{name}“ liegt jetzt in iCloud Drive.").format(name=done[0])
+    else:
+        text = _("{n} Dateien liegen jetzt in iCloud Drive.").format(n=len(done))
+    if failed:
+        text += " " + _("Bei {n} hat es nicht geklappt.").format(n=len(failed))
+    return text
 
 
 def run_in_thread(work: Callable[[], Any], done: Callable[[Any, Exception | None], None]) -> None:
@@ -42,6 +81,10 @@ class MainWindow(Adw.ApplicationWindow):
         # error, no tray). Otherwise Cumulus lives in the tray.
         self._start_hidden = start_hidden
         self._web: ICloudWindow | None = None
+        self._login: LoginWindow | None = None
+        self._check_id = 0
+        self.upload_status = ""  # shown in the tray menu while uploading
+        self._uploading = False
 
         self._toast = Adw.ToastOverlay()
         self._stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
@@ -147,6 +190,9 @@ class MainWindow(Adw.ApplicationWindow):
             self._busy_label.set_label(busy_text)
         self._stack.set_visible_child_name(name)
         self._logout_action.set_enabled(name == "account")
+        if name == "login" and self.get_visible() and self._in_tray():
+            # Signed out: nothing left to show, sign-in is in the tray menu.
+            self.set_visible(False)
         self._refresh_tray()
 
     def _refresh_tray(self, *_args) -> None:
@@ -154,25 +200,35 @@ class MainWindow(Adw.ApplicationWindow):
         if isinstance(app, Application):
             app.refresh_tray()
 
-    def tray_info(self) -> tuple[bool, list[str]]:
-        """Signed in?, and the account lines for the tray menu."""
-        signed_in = self._stack.get_visible_child_name() == "account"
+    def tray_info(self) -> tuple[str, list[str]]:
+        """State ("account", "login" or the busy text), and the account lines."""
+        page = self._stack.get_visible_child_name()
+        state = self._busy_label.get_label() if page == "busy" else page
         rows = (self._row_name, self._row_id, self._row_photos, self._row_contacts)
-        return signed_in, [r.get_subtitle() or "" for r in rows]
+        return state, [r.get_subtitle() or "" for r in rows]
 
-    def _first_result(self, needs_window: bool) -> None:
-        """After the start-up check: show the window only when it is needed."""
+    @property
+    def signed_in(self) -> bool:
+        return self._stack.get_visible_child_name() == "account"
+
+    def _in_tray(self) -> bool:
+        """Cumulus lives in the tray: no window unless the user asks for one."""
+        app = self.get_application()
+        return isinstance(app, Application) and app.tray_available
+
+    def _first_result(self) -> None:
+        """After the start-up check: stay in the tray, signed in or not.
+
+        Signing in starts from the tray menu and opens only Apple's login
+        window. The small window is shown only if there is no tray at all.
+        """
         if not self._start_hidden:
             return
         self._start_hidden = False
-        app = self.get_application()
-        tray = lambda: isinstance(app, Application) and app.tray_available  # noqa: E731
-        if needs_window:
-            self.present()
-        elif not tray():
+        if not self._in_tray():
             # The tray host may still be answering: give it a moment, then
             # show the window if there is still no tray to live in.
-            GLib.timeout_add(2000, lambda: (None if tray() else self.present(), False)[1])
+            GLib.timeout_add(2000, lambda: (None if self._in_tray() else self.present(), False)[1])
 
     # -- tray ------------------------------------------------------------------
 
@@ -186,13 +242,36 @@ class MainWindow(Adw.ApplicationWindow):
         return True
 
     def toggle(self) -> None:
-        if self.get_visible():
+        page = self._stack.get_visible_child_name()
+        if page != "account" and not self.get_visible() and self._in_tray():
+            if page == "login":
+                self.start_login()  # nothing to show yet: straight to Apple's sign-in
+            # busy: the tray menu already says what is going on
+        elif self.get_visible():
             self.close()
         else:
             self.present()
 
     def _toast_msg(self, text: str) -> None:
-        self._toast.add_toast(Adw.Toast(title=text, timeout=5))
+        if self.get_visible() or not self._in_tray():
+            self._toast.add_toast(Adw.Toast(title=text, timeout=5))
+        else:
+            # Window hidden in the tray: a toast would never be seen.
+            self._notify("message", APP_NAME, text)
+
+    def _notify(self, key: str, title: str, body: str, button: tuple[str, str, Any] | None = None) -> None:
+        app = self.get_application()
+        if isinstance(app, Application):
+            app.notify(key, title, body, button)
+
+    def _session_expired(self) -> None:
+        """Signed out by Apple: clean up and say so on the desktop, with a way back."""
+        if self.client is None:
+            return  # already handled (several checks may report it)
+        self._forget_session()
+        self._notify("session", _("iCloud-Anmeldung abgelaufen"),
+                     _("Bitte melde dich neu an, damit Cumulus wieder auf iCloud zugreifen kann."),
+                     (_("Neu anmelden"), "app.login", None))
 
     # -- flow ----------------------------------------------------------------
 
@@ -211,27 +290,47 @@ class MainWindow(Adw.ApplicationWindow):
         def done(client, error):
             if isinstance(error, SessionExpired) or (client is None and error is None):
                 if error:
-                    self._toast_msg(_("Sitzung abgelaufen, bitte neu anmelden"))
+                    self._notify("session", _("iCloud-Anmeldung abgelaufen"),
+                                 _("Bitte melde dich neu an, damit Cumulus wieder auf "
+                                   "iCloud zugreifen kann."),
+                                 (_("Neu anmelden"), "app.login", None))
                 self._show("login")
             elif error:
                 self._toast_msg(str(error))
                 self._show("login")
             else:
                 self._set_client(client)
-            self._first_result(needs_window=client is None or error is not None)
+            self._first_result()
 
         run_in_thread(work, done)
 
     def start_login(self) -> None:
-        self.present()
+        """From the tray: open only Apple's login window, no account window."""
+        if not self._in_tray():
+            self.present()
         self._on_login_clicked()
 
     def confirm_logout(self) -> None:
-        self.present()
+        if not self._in_tray():
+            self.present()
         self._confirm_logout()
 
     def _on_login_clicked(self, *_args) -> None:
-        LoginWindow(self, self._on_login_success).present()
+        if self._login is not None:
+            self._login.present()
+            return
+        parent = self if self.get_visible() else None
+        login = LoginWindow(parent, self._on_login_success, application=self.get_application())
+
+        def closed(*_a):
+            if self._login is login:
+                self._login = None
+            return False
+
+        login.connect("close-request", closed)
+        login.connect("destroy", closed)
+        self._login = login
+        login.present()
 
     def _on_login_success(self, cookies, user_agent: str) -> None:
         self._show("busy", _("Anmeldung wird übernommen …"))
@@ -248,6 +347,9 @@ class MainWindow(Adw.ApplicationWindow):
                 self._show("login")
             else:
                 self._set_client(client)
+                if not self.get_visible():
+                    self._toast_msg(_("Angemeldet. Dein Konto findest du im Menü des "
+                                      "Wolken-Symbols."))
 
         run_in_thread(work, done)
 
@@ -258,6 +360,39 @@ class MainWindow(Adw.ApplicationWindow):
         self._row_id.set_subtitle(acc.apple_id or "–")
         self._show("account")
         self._load_counts()
+        self._start_session_checks()
+
+    # -- background session check -----------------------------------------------
+
+    def _start_session_checks(self) -> None:
+        if self._check_id:
+            GLib.source_remove(self._check_id)
+        self._check_id = GLib.timeout_add_seconds(SESSION_CHECK_SECONDS, self._check_session)
+
+    def _check_session(self) -> bool:
+        client = self.client
+        if client is None:
+            self._check_id = 0
+            return GLib.SOURCE_REMOVE
+
+        def work():
+            client.validate()
+            return client.export_session()
+
+        def done(session, error):
+            if self.client is not client:
+                return
+            if isinstance(error, SessionExpired):
+                self._session_expired()
+            elif error is None:
+                try:
+                    keyring.save_session(session)
+                except Exception:  # noqa: BLE001 - old copy still valid
+                    pass
+            # Other errors (offline, Apple busy): try again next time.
+
+        run_in_thread(work, done)
+        return GLib.SOURCE_CONTINUE
 
     def _load_counts(self) -> None:
         client = self.client
@@ -271,8 +406,7 @@ class MainWindow(Adw.ApplicationWindow):
                 if self.client is not client:
                     return  # logged out or re-logged in meanwhile: stale result
                 if isinstance(error, SessionExpired):
-                    self._toast_msg(_("Sitzung abgelaufen, bitte neu anmelden"))
-                    self._forget_session()
+                    self._session_expired()
                 elif error:
                     row.set_subtitle(_("Fehler: {error}").format(error=error))
                 else:
@@ -292,9 +426,12 @@ class MainWindow(Adw.ApplicationWindow):
 
     # -- iCloud window ---------------------------------------------------------
 
-    def _open_icloud(self) -> None:
+    def _open_icloud(self, path: str | None = None) -> None:
         if self._web is not None:
-            self._web.present()
+            if path:
+                self._web.open_path(path)
+            else:
+                self._web.present()
             return
         client = self.client
         if client is None:
@@ -317,9 +454,104 @@ class MainWindow(Adw.ApplicationWindow):
             # Signed out on icloud.com? Then this check notices it.
             self._load_counts()
 
-        web = ICloudWindow(self.get_application(), cookies, closed)
+        web = ICloudWindow(self.get_application(), cookies, closed, start_path=path or "/",
+                           on_upload=self.upload, on_notify=self._download_done)
         self._web = web
         web.present()
+
+    def _download_done(self, text: str, path: str) -> None:
+        self._notify("download", _("Download fertig"), text,
+                     (_("Ordner öffnen"), "app.show-file", GLib.Variant("s", path)))
+
+    # -- upload to iCloud Drive -----------------------------------------------------
+
+    def choose_upload(self) -> None:
+        """From the tray: pick files and upload them to iCloud Drive."""
+        dialog = Gtk.FileDialog(title=_("Dateien nach iCloud Drive hochladen"),
+                                accept_label=_("Hochladen"), modal=False)
+
+        def picked(d, result):
+            try:
+                files = d.open_multiple_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            paths = [f.get_path() for f in files if f.get_path()]
+            self.upload(paths)
+
+        dialog.open_multiple(self._web if self._web is not None else None, None, picked)
+
+    def upload(self, paths: list[str]) -> None:
+        """Upload local files to the top level of iCloud Drive, one after another."""
+        client = self.client
+        if client is None:
+            self._toast_msg(_("Zum Hochladen bitte zuerst bei iCloud anmelden"))
+            return
+        if self._uploading:
+            self._notify("upload", _("Hochladen läuft schon"),
+                         _("Bitte warte, bis die laufenden Dateien fertig sind."))
+            return
+        files = [p for p in paths if os.path.isfile(p)]
+        skipped = len(paths) - len(files)
+        if not files:
+            self._notify("upload", _("Nichts hochgeladen"),
+                         _("Ordner lassen sich nicht hochladen, nur einzelne Dateien."))
+            return
+        self._uploading = True
+        total = sum(os.path.getsize(p) for p in files) or 1
+        state = {"base": 0, "percent": -1}
+
+        def set_status(text: str) -> None:
+            self.upload_status = text
+            self._refresh_tray()
+
+        def progress(sent: int, _size: int) -> None:  # worker thread
+            percent = min(100, (state["base"] + sent) * 100 // total)
+            if percent != state["percent"]:
+                state["percent"] = percent
+                GLib.idle_add(lambda: (set_status(_("Hochladen: {percent} %").format(percent=percent)),
+                                       GLib.SOURCE_REMOVE)[1])
+
+        def work():
+            done, failed = [], []
+            for path in files:
+                try:
+                    done.append(client.upload_file(path, progress))
+                except SessionExpired:
+                    raise
+                except (ICloudError, OSError) as e:
+                    failed.append((os.path.basename(path), str(e)))
+                state["base"] += os.path.getsize(path) if os.path.exists(path) else 0
+            return done, failed
+
+        def finished(result, error):
+            self._uploading = False
+            set_status("")
+            if isinstance(error, SessionExpired):
+                self._session_expired()
+                return
+            if error:
+                result = ([], [(os.path.basename(files[0]), str(error))])
+            done, failed = result
+            if skipped:
+                failed += [("", _("Ordner übersprungen"))] * skipped
+            title = _("Hochladen fertig") if done else _("Hochladen fehlgeschlagen")
+            self._notify("upload", title, upload_summary(done, failed),
+                         (_("iCloud Drive öffnen"), "app.open-app", GLib.Variant("s", "iclouddrive"))
+                         if done else None)
+            if done and self._web is not None:
+                self._web.reload_if_drive()
+            if done and self.client is client:
+                try:
+                    keyring.save_session(client.export_session())
+                except Exception:  # noqa: BLE001 - old copy still valid
+                    pass
+
+        set_status(_("Hochladen: {percent} %").format(percent=0))
+        self._notify("upload", _("Hochladen nach iCloud Drive"),
+                     _("„{name}“ wird hochgeladen …").format(name=os.path.basename(files[0]))
+                     if len(files) == 1 else
+                     _("{n} Dateien werden hochgeladen …").format(n=len(files)))
+        run_in_thread(work, finished)
 
     def _close_icloud(self) -> None:
         web, self._web = self._web, None
@@ -340,7 +572,9 @@ class MainWindow(Adw.ApplicationWindow):
         if hasattr(Adw, "AlertDialog"):  # libadwaita >= 1.5
             dialog = Adw.AlertDialog(heading=heading, body=body)
         else:
-            dialog = Adw.MessageDialog(transient_for=self, modal=True, heading=heading, body=body)
+            parent = self if self.get_visible() else None
+            dialog = Adw.MessageDialog(transient_for=parent, modal=parent is not None,
+                                       heading=heading, body=body)
         dialog.add_response("cancel", _("Abbrechen"))
         dialog.add_response("logout", _("Abmelden"))
         dialog.set_response_appearance("logout", Adw.ResponseAppearance.DESTRUCTIVE)
@@ -348,7 +582,8 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.set_close_response("cancel")
         dialog.connect("response", lambda _d, r: answered(r))
         if hasattr(Adw, "AlertDialog"):
-            dialog.present(self)
+            # Hidden in the tray: the question gets its own small window.
+            dialog.present(self if self.get_visible() else None)
         else:
             dialog.present()
 
@@ -368,12 +603,18 @@ class MainWindow(Adw.ApplicationWindow):
                 self._toast_msg(_("Sitzung konnte nicht vollständig gelöscht werden: {error}").format(error=error))
 
         self.client = None
+        if self._check_id:
+            GLib.source_remove(self._check_id)
+            self._check_id = 0
         run_in_thread(work, done)
 
     def _forget_session(self) -> None:
         if self.client is None:
             return  # both counters may report the expiry
         self.client = None
+        if self._check_id:
+            GLib.source_remove(self._check_id)
+            self._check_id = 0
         self._close_icloud()
         run_in_thread(keyring.clear_session, lambda *_: None)
         self._show("login")
@@ -398,13 +639,125 @@ class Application(Adw.Application):
             action.connect("activate", lambda *_a, cb=callback: cb())
             self.add_action(action)
         self.set_accels_for_action("app.quit", ["<Control>q"])
+        # Buttons in desktop notifications.
+        login = Gio.SimpleAction.new("login", None)
+        login.connect("activate", lambda *_a: self._main_window().start_login())
+        self.add_action(login)
+        show_file = Gio.SimpleAction.new("show-file", GLib.VariantType.new("s"))
+        show_file.connect("activate", lambda _a, p: self._show_file(p.get_string()))
+        self.add_action(show_file)
+        open_app = Gio.SimpleAction.new("open-app", GLib.VariantType.new("s"))
+        open_app.connect("activate", lambda _a, p: self._open_app(p.get_string()))
+        self.add_action(open_app)
 
         self._hidden_notice_sent = False
         self._tray_state: tuple | None = None
-        self._tray = Tray(APP_ID, APP_NAME, APP_ID, icon_files(APP_ID),
+        self._settings = settings.load()
+        self._panel = PanelTheme(lambda _dark: self._update_tray_icon())
+        variant = self._icon_variant()
+        self._tray = Tray(APP_ID, APP_NAME, self._icon_name(variant), icon_files(APP_ID, variant),
                           on_activate=lambda: self._main_window().toggle(),
                           items=[])
         self._tray.start(self._on_tray_available)
+
+    # -- notifications ------------------------------------------------------------
+
+    def notify(self, key: str, title: str, body: str,
+               button: tuple[str, str, Any] | None = None) -> None:
+        """A desktop notification; ``button`` is (label, action, target or None)."""
+        note = Gio.Notification.new(title)
+        note.set_body(body)
+        if button is not None:
+            label, action, target = button
+            if target is None:
+                note.add_button(label, action)
+            else:
+                note.add_button_with_target(label, action, target)
+        self.send_notification(key, note)
+
+    def _show_file(self, path: str) -> None:
+        if not (os.path.isabs(path) and os.path.exists(path)):
+            return
+        Gtk.FileLauncher.new(Gio.File.new_for_path(path)).open_containing_folder(None, None, None, None)
+
+    def _open_app(self, key: str) -> None:
+        path = dict(ICLOUD_APPS).get(key)
+        if path:
+            self._main_window()._open_icloud(path)
+
+    # -- tray icon ------------------------------------------------------------------
+
+    def _icon_variant(self) -> str:
+        return tray_icon_variant(self._settings["tray_icon"], self._panel.dark)
+
+    @staticmethod
+    def _icon_name(variant: str) -> str:
+        return f"{APP_ID}-{variant}" if variant else APP_ID
+
+    def _update_tray_icon(self) -> None:
+        variant = self._icon_variant()
+        self._tray.set_icon(self._icon_name(variant), icon_files(APP_ID, variant))
+
+    # -- settings -------------------------------------------------------------------
+
+    def _set_icon_style(self, style: str) -> None:
+        self._settings = settings.update(tray_icon=style)
+        self._update_tray_icon()
+        self.refresh_tray(force=True)
+
+    def _toggle_autostart(self) -> None:
+        try:
+            settings.set_autostart(not settings.autostart_enabled())
+        except OSError as e:
+            self.notify("settings", APP_NAME,
+                        _("Autostart konnte nicht geändert werden: {error}").format(error=e))
+        self.refresh_tray(force=True)
+
+    def _choose_download_dir(self) -> None:
+        dialog = Gtk.FileDialog(title=_("Download-Ordner wählen"), accept_label=_("Auswählen"),
+                                modal=False, initial_folder=Gio.File.new_for_path(settings.download_dir()))
+
+        def picked(d, result):
+            try:
+                folder = d.select_folder_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            path = folder.get_path() if folder else None
+            if path:
+                self._settings = settings.update(download_dir=path)
+                self.refresh_tray(force=True)
+
+        dialog.select_folder(None, None, picked)
+
+    def _reset_download_dir(self) -> None:
+        self._settings = settings.update(download_dir="")
+        self.refresh_tray(force=True)
+
+    def _settings_menu(self) -> MenuItem:
+        style = self._settings["tray_icon"]
+        folder = settings.download_dir()
+        home = GLib.get_home_dir()
+        shown = "~" + folder[len(home):] if folder.startswith(home + os.sep) else folder
+        styles = [("auto", _("Automatisch (passend zur Leiste)")),
+                  ("dark", _("Hell (für dunkle Leisten)")),
+                  ("light", _("Dunkel (für helle Leisten)")),
+                  ("color", _("Farbig"))]
+        folder_items = [
+            MenuItem(_("Download-Ordner: {folder}").format(folder=shown), enabled=False),
+            MenuItem(_("Download-Ordner wählen …"), self._choose_download_dir),
+        ]
+        if self._settings["download_dir"]:
+            folder_items.append(MenuItem(_("Zurück zum Ordner „Downloads“"), self._reset_download_dir))
+        return MenuItem(_("Einstellungen"), children=[
+            *folder_items,
+            MenuItem(separator=True),
+            MenuItem(_("Beim Anmelden am Computer starten"), self._toggle_autostart,
+                     toggle="checkmark", checked=settings.autostart_enabled()),
+            MenuItem(separator=True),
+            MenuItem(_("Symbol im Systembereich"), enabled=False),
+            *[MenuItem(label, lambda s=key: self._set_icon_style(s), toggle="radio",
+                       checked=style == key) for key, label in styles],
+        ])
 
     # -- tray ------------------------------------------------------------------
 
@@ -412,46 +765,61 @@ class Application(Adw.Application):
     def tray_available(self) -> bool:
         return self._tray.available
 
-    def _tray_items(self, signed_in: bool, lines: list[str]) -> list[MenuItem]:
+    def _tray_items(self, state: str, lines: list[str], upload_status: str = "") -> list[MenuItem]:
         """Everything the account window offers, right in the tray menu."""
         win = self._main_window
-        if signed_in:
+        if state == "account":
             name, apple_id, photos, contacts = lines
             items = [MenuItem(text, enabled=False) for text in (name, apple_id, photos, contacts)
                      if text and text != "–"]
             items += [
                 MenuItem(separator=True),
                 MenuItem(_("iCloud öffnen"), self._open_icloud),
+                *[MenuItem(app_label(key), lambda k=key: self._open_app(k)) for key, _p in ICLOUD_APPS],
+                MenuItem(separator=True),
+            ]
+            if upload_status:
+                items.append(MenuItem(upload_status, enabled=False))
+            items += [
+                MenuItem(_("Dateien nach iCloud Drive hochladen …"), lambda: win().choose_upload(),
+                         enabled=not upload_status),
                 MenuItem(_("Neu laden"), lambda: win()._load_counts()),
                 MenuItem(_("Kontofenster anzeigen"), self._show_main),
+                self._settings_menu(),
                 MenuItem(separator=True),
                 MenuItem(_("Über Cumulus"), self._show_about),
                 MenuItem(_("Abmelden …"), lambda: win().confirm_logout()),
             ]
-        else:
+        elif state == "login":
             items = [
                 MenuItem(_("Bei iCloud anmelden …"), lambda: win().start_login()),
-                MenuItem(_("Fenster anzeigen"), self._show_main),
+                MenuItem(separator=True),
+                self._settings_menu(),
+                MenuItem(_("Über Cumulus"), self._show_about),
+            ]
+        else:  # busy: checking the saved session, taking over a login, …
+            items = [
+                MenuItem(state, enabled=False),
                 MenuItem(separator=True),
                 MenuItem(_("Über Cumulus"), self._show_about),
             ]
         return items + [MenuItem(_("Beenden"), self._quit)]
 
-    def refresh_tray(self) -> None:
+    def refresh_tray(self, force: bool = False) -> None:
         win = next((w for w in self.get_windows() if isinstance(w, MainWindow)), None)
-        state = win.tray_info() if win else (False, [])
-        signed_in, lines = state
-        key = (signed_in, tuple(lines))
-        if key != self._tray_state:
+        state, lines = win.tray_info() if win else ("login", [])
+        upload_status = win.upload_status if win else ""
+        key = (state, tuple(lines), upload_status)
+        if force or key != self._tray_state:
             self._tray_state = key
-            self._tray.set_items(self._tray_items(signed_in, lines))
+            self._tray.set_items(self._tray_items(state, lines, upload_status))
 
     def _on_tray_available(self, available: bool) -> None:
         # Tray host gone (e.g. panel restarted without tray): never leave the
         # app running with no way back to it.
         if not available:
             win = self._main_window()
-            if not win.get_visible():
+            if not win.get_visible() and win._login is None:
                 win.present()
 
     def notify_hidden_once(self) -> None:
@@ -475,6 +843,7 @@ class Application(Adw.Application):
 
     def _quit(self) -> None:
         self._tray.stop()
+        self._panel.stop()
         for w in list(self.get_windows()):
             w.destroy()
         self.quit()
@@ -504,10 +873,14 @@ class Application(Adw.Application):
     def do_activate(self) -> None:
         win = next((w for w in self.get_windows() if isinstance(w, MainWindow)), None)
         if win is None:
-            # First start: stay in the tray if the saved session works.
+            # First start: always into the tray; sign-in is in its menu.
             MainWindow(self, start_hidden=True)
-        else:
+        elif win.get_visible():
             win.present()
+        else:
+            # Started again from the menu: signed in shows the account,
+            # signed out opens only Apple's sign-in.
+            win.toggle()
 
 
 def main(argv: list[str] | None = None) -> int:
