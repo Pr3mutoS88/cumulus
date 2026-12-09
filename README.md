@@ -1,6 +1,6 @@
 # Cumulus 1.0
 
-**Projektseite:** https://pr3mutos88.github.io/cumulus/
+Stabile Version 1.0.1. **Projektseite:** https://pr3mutos88.github.io/cumulus/
 
 > **Hinweis:** Cumulus ist ein inoffizielles Projekt und steht in keiner
 > Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc.
@@ -145,28 +145,23 @@ sudo pacman -S python-gobject gtk4 libadwaita webkitgtk-6.0 libsecret
 
 (oder `python3 -m icloud_gnome` im Projektordner)
 
-## Was du bitte testest
+## Erste Schritte
 
-1. App starten, auf **Bei iCloud anmelden** klicken.
-2. Im Fenster anmelden, 2FA-Code eingeben. Wenn Apple fragt, ob du diesem
-   Browser vertrauen willst: **Vertrauen** wählen (sonst läuft die Sitzung
-   schneller ab).
-3. Das Anmeldefenster schließt sich von selbst (das ist so gewollt), danach
-   erscheinen Name, Apple-ID und die beiden Zahlen.
-4. Auf **iCloud öffnen** klicken: icloud.com erscheint, ohne dass du dich
-   erneut anmelden musst.
-5. App schließen und neu starten: Du solltest **ohne** erneute Anmeldung
-   direkt drin sein.
-6. Optional: In „Passwörter und Schlüssel“ (Seahorse) den Eintrag
-   „iCloud-Sitzung“ ansehen.
+1. Cumulus aus dem Startmenü starten. Es öffnet sich kein Fenster, nur die
+   Wolke erscheint im Systembereich.
+2. Auf die Wolke klicken (oder im Menü **Bei iCloud anmelden …** wählen),
+   anmelden und den Zwei-Faktor-Code eingeben. Wenn Apple fragt, ob du diesem
+   Browser vertrauen willst: **Vertrauen** wählen, dann hält die Sitzung länger.
+3. Das Anmeldefenster schließt sich von selbst. Ab jetzt öffnet ein Klick auf
+   die Wolke direkt iCloud, und Fotos, iCloud Drive, Mail, Notizen und
+   Kalender stehen im Menü.
+4. Optional: Unter **Einstellungen** im Menü den Download-Ordner wählen und
+   „Beim Anmelden am Computer starten“ anhaken.
 
-Bitte melde zurück, an welchem Schritt es hakt, und wenn möglich die Ausgabe im
-Terminal. Typische Stolpersteine, die wir mit diesem Test herausfinden wollen:
-
-- Apple lehnt das eingebettete Webfenster als „nicht unterstützten Browser“ ab.
-- Das Fenster schließt sich nach der Anmeldung nicht (dann hat Apple das
-  Cookie anders benannt).
-- Die Zahlen zeigen „Fehler: …“ (dann hat sich eine Schnittstelle geändert).
+Etwas klappt nicht? Bitte ein
+[Issue auf GitHub](https://github.com/Pr3mutoS88/cumulus/issues) anlegen,
+mit dem Schritt, an dem es hakt, und wenn möglich der Ausgabe von `cumulus` im
+Terminal.
 
 ## Erweiterter Datenschutz (ADP)
 

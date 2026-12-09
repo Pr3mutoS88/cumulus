@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cumulus – iCloud als native Linux-App</title>
-<meta name="description" content="Cumulus ist eine inoffizielle iCloud-App für Linux. Anmeldung auf Apples eigener Seite, Sitzung nur im GNOME-Schlüsselbund, Verbindungen nur zu Apple.">
+<meta name="description" content="Cumulus 1.0 ist eine stabile, inoffizielle iCloud-App für Linux. Lebt im Systembereich, Anmeldung auf Apples eigener Seite, Sitzung nur im GNOME-Schlüsselbund, Verbindungen nur zu Apple.">
 <meta property="og:title" content="Cumulus – iCloud als native Linux-App">
-<meta property="og:description" content="Sichere, lokal installierte iCloud-Anmeldung für Linux. Inoffiziell.">
+<meta property="og:description" content="Cumulus 1.0: iCloud sicher und lokal installiert auf dem Linux-Desktop. Stabil, inoffiziell.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://pr3mutos88.github.io/cumulus/assets/logo-512.png">
 <meta name="theme-color" content="#070b24">
@@ -114,6 +114,15 @@
   .row:last-child { border-bottom: 0; }
   .row .k { color: #fff; font-size: 0.95rem; }
   .row .v { color: #b8b8b8; font-size: 0.85rem; }
+  .traymenu { background: #2b2b2b; border-radius: 12px; box-shadow: 0 30px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.08); max-width: 340px; margin: 0 auto; padding: 6px 0; font-family: "Cantarell", var(--sans); font-size: 0.92rem; color: #f2f2f2; }
+  .traymenu .mi { padding: 7px 18px; display: flex; justify-content: space-between; gap: 12px; }
+  .traymenu .mi.dim { color: #9a9a9a; }
+  .traymenu .mi.hi { background: rgba(61,139,255,0.35); }
+  .traymenu .mi .arr { color: #9a9a9a; }
+  .traymenu .sep { height: 1px; background: rgba(255,255,255,0.1); margin: 5px 0; }
+  .panel { max-width: 340px; margin: 0 auto 10px; height: 36px; border-radius: 10px; background: #15151a; box-shadow: 0 0 0 1px rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 14px; color: #ccc; font-size: 0.82rem; }
+  .panel svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+  .panel .on { background: rgba(255,255,255,0.12); border-radius: 6px; padding: 3px 5px; display: grid; place-items: center; }
   .caption { text-align: center; color: var(--muted); font-size: 0.82rem; margin-top: 14px; }
   .checklist { list-style: none; padding: 0; margin: 0; }
   .checklist li { position: relative; padding: 0 0 14px 34px; color: var(--muted); }
@@ -182,14 +191,14 @@
 
   <header class="hero">
     <div>
-      <span class="pill"><b>Version 1.0</b> · Linux</span>
+      <span class="pill"><b>Version 1.0.1</b> · stabil · Linux</span>
       <h1>iCloud, <span>nativ</span> auf deinem Linux-Desktop.</h1>
-      <p class="lead">Cumulus ist eine schlanke GNOME-App für iCloud. Du meldest dich auf Apples eigener Seite an, die Sitzung bleibt sicher in deinem Schlüsselbund, und jede Verbindung geht direkt zu Apple. Kein Browser-Tab, kein Fremdserver.</p>
+      <p class="lead">Cumulus ist eine schlanke Linux-App für iCloud, die still im Systembereich wartet. Ein Klick auf die Wolke, und Fotos, iCloud Drive oder Mail sind da. Du meldest dich auf Apples eigener Seite an, die Sitzung bleibt sicher in deinem Schlüsselbund, und jede Verbindung geht direkt zu Apple. Kein Browser-Tab, kein Fremdserver.</p>
       <div class="buttons">
         <a class="btn btn-primary" href="#installieren">Installieren</a>
         <a class="btn btn-ghost" href="https://github.com/Pr3mutoS88/cumulus">Quellcode auf GitHub</a>
       </div>
-      <p class="small">Für Linux Mint 22, Ubuntu 24.04 und Debian 13.</p>
+      <p class="small">Stabile Version für Linux Mint 22, Ubuntu 24.04 und Debian 13. Updates kommen automatisch.</p>
     </div>
     <div class="logo-stage">
       <img src="assets/logo-512.png" width="512" height="512" alt="Cumulus-Logo: eine leuchtende blaue Wolke">
@@ -198,7 +207,7 @@
 
   <div class="notice" role="note">
     <span class="ico" aria-hidden="true">⚠️</span>
-    <div><strong>Inoffiziell.</strong> Cumulus ist ein privates Projekt und steht in keiner Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc. Cumulus zeigt icloud.com in einem abgeschotteten Fenster und ergänzt es um das, was ein Browser-Tab nicht kann: Symbol im Systembereich, Desktop-Meldungen und Hochladen per Drag &amp; Drop.</div>
+    <div><strong>Inoffiziell.</strong> Cumulus ist ein privates Projekt und steht in keiner Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc. Cumulus zeigt icloud.com in einem abgeschotteten Fenster und ergänzt es um das, was ein Browser-Tab nicht kann: Wolke im Systembereich mit Schnellzugriff, Desktop-Meldungen und Hochladen per Drag &amp; Drop.</div>
   </div>
 
   <section id="sicherheit">
@@ -213,12 +222,12 @@
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg></div>
         <h3>Sitzung im Schlüsselbund</h3>
-        <p>Die Sitzungs-Cookies landen ausschließlich im GNOME-Schlüsselbund. Das Anmeldefenster selbst speichert nichts auf der Festplatte.</p>
+        <p>Die Sitzungs-Cookies landen ausschließlich im GNOME-Schlüsselbund. Die iCloud-Fenster selbst speichern nichts auf der Festplatte.</p>
       </div>
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
         <h3>Nur Apple-Server</h3>
-        <p>Das Anmeldefenster lädt nur HTTPS-Inhalte von Apple-Domains. Alles andere, auch Tracker und fremde Skripte, wird blockiert, bevor die Seite lädt.</p>
+        <p>Cumulus verbindet sich nur mit Apple. Anmelde- und iCloud-Fenster laden nur HTTPS-Inhalte von Apple-Domains, auch Uploads gehen nur an Apple. Alles andere, auch Tracker und fremde Skripte, wird blockiert, bevor die Seite lädt.</p>
       </div>
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
@@ -233,7 +242,7 @@
       <div class="card">
         <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg></div>
         <h3>Sauber abmelden</h3>
-        <p>„Abmelden …“ steht beschriftet im Menü und im Kontofenster, fragt vorher nach, beendet dann die Sitzung bei Apple und löscht den Eintrag aus dem Schlüsselbund.</p>
+        <p>„Abmelden …“ steht im Menü des Wolken-Symbols und im Kontofenster, fragt vorher nach, beendet dann die Sitzung bei Apple und löscht den Eintrag aus dem Schlüsselbund.</p>
       </div>
     </div>
   </section>
@@ -257,7 +266,7 @@
       <div class="node">
         <svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5 4.5 4.5 0 0 1 17.5 18z"/></svg>
         <div class="t">Apple iCloud</div>
-        <div class="s">Anmeldung, Fotos, Kontakte</div>
+        <div class="s">Anmeldung, Fotos, Drive, Mail</div>
       </div>
     </div>
     <div class="blocked" aria-label="Blockiert">
@@ -269,41 +278,46 @@
     <div class="split">
       <div>
         <h2>Das kann Cumulus 1.0</h2>
-        <p class="section-lead">Ein Login, der hält, und iCloud mit einem Klick: Cumulus wohnt im Systembereich und bringt dich direkt zu Fotos, Drive, Mail, Notizen und Kalender.</p>
+        <p class="section-lead">Ein Login, der hält, und iCloud mit einem Klick: Cumulus startet unsichtbar im Systembereich und bringt dich direkt zu Fotos, Drive, Mail, Notizen und Kalender. Version 1.0 ist die erste stabile Version.</p>
         <ul class="checklist">
-          <li><b>Anmeldung mit Zwei-Faktor-Code</b> in einem eigenen, abgeschotteten Fenster</li>
-          <li><b>Name und Apple-ID</b> deines Kontos</li>
-          <li><b>Anzahl deiner Fotos und Kontakte</b> als Beweis, dass der Zugriff klappt</li>
-          <li><b>iCloud öffnen</b>: Mail, Fotos, iCloud Drive und mehr von icloud.com in einem eigenen, abgeschotteten Fenster, ohne neue Anmeldung</li>
-          <li><b>Angemeldet bleiben</b>: Beim nächsten Start bist du direkt drin</li>
-          <li><b>Natives GNOME-Design</b> mit GTK4 und libadwaita, passt zu hell und dunkel</li>
-          <li><b>Lebt im Systembereich</b>: Konto, „iCloud öffnen“, Abmelden und „Über Cumulus“ direkt im Menü des Wolken-Symbols, das Fenster ist optional</li>
-          <li><b>Schnellzugriff</b>: Fotos, iCloud Drive, Mail, Notizen und Kalender öffnen direkt aus dem Menü des Wolken-Symbols</li>
-          <li><b>Hochladen per Drag &amp; Drop</b>: Dateien aufs iCloud-Fenster ziehen, schon liegen sie in iCloud Drive</li>
+          <li><b>Startet im Systembereich</b>: kein Fenster beim Start, nur die Wolke in der Leiste</li>
+          <li><b>Ein Klick auf die Wolke</b> öffnet iCloud. Bist du abgemeldet, öffnet sich Apples Anmeldefenster</li>
+          <li><b>Anmelden über das Menü</b> mit „Bei iCloud anmelden …“, inklusive Zwei-Faktor-Code</li>
+          <li><b>Schnellzugriff</b>: Fotos, iCloud Drive, Mail, Notizen und Kalender direkt im Menü der Wolke</li>
+          <li><b>Hochladen</b> per Drag &amp; Drop aufs iCloud-Fenster oder über „Dateien nach iCloud Drive hochladen …“ im Menü</li>
+          <li><b>Herunterladen</b> in deinen Download-Ordner, mit Meldung und „Ordner öffnen“, sobald die Datei da ist</li>
           <li><b>Desktop-Meldungen</b>, wenn ein Download fertig ist oder du dich neu anmelden musst</li>
-          <li><b>Einstellungen im Menü</b>: Download-Ordner wählen und Autostart per Häkchen</li>
+          <li><b>Einstellungen im Menü</b>: Download-Ordner wählen und „Beim Anmelden am Computer starten“ per Häkchen</li>
           <li><b>Merkt sich das Fenster</b>: Größe und Position des iCloud-Fensters bleiben erhalten</li>
-          <li><b>Symbol passt zur Leiste</b>: weiße Wolke auf dunkler, dunkle Wolke auf heller Taskleiste</li>
+          <li><b>Symbol passt zur Leiste</b>: weiße Wolke auf dunkler, dunkle Wolke auf heller Leiste</li>
+          <li><b>Angemeldet bleiben</b>: Beim nächsten Start bist du direkt drin</li>
+          <li><b>„Über Cumulus“</b> mit Version und Projektlinks</li>
           <li><b>Deutsch und Englisch</b>, passend zur Sprache deines Systems</li>
-          <li><b>Info-Fenster</b> mit Version und Projektlinks im Hauptmenü</li>
         </ul>
       </div>
       <div>
-        <div class="window" role="img" aria-label="Schematische Darstellung des Cumulus-Hauptfensters mit den Zeilen Name, Apple-ID, Fotos und Kontakte">
-          <div class="titlebar">
-            <span class="logout"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></span>
-            Cumulus
-            <span class="close">✕</span>
-          </div>
-          <div class="win-body">
-            <div class="grp">iCloud-Konto</div>
-            <div class="rows">
-              <div class="row"><div class="k">Name</div><div class="v">Alex Beispiel</div></div>
-              <div class="row"><div class="k">Apple-ID</div><div class="v">alex@example.com</div></div>
-              <div class="row"><div class="k">Fotos</div><div class="v">12.480</div></div>
-              <div class="row"><div class="k">Kontakte</div><div class="v">312</div></div>
-            </div>
-          </div>
+        <div class="panel" aria-hidden="true">
+          <span>DE</span><span>17:14</span>
+          <span class="on"><svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8.5 4.5 4.5 0 0 1 17.5 18z"/></svg></span>
+        </div>
+        <div class="traymenu" role="img" aria-label="Schematische Darstellung des Menüs am Wolken-Symbol: Konto, iCloud öffnen, Schnellzugriff auf Fotos, iCloud Drive, Mail, Notizen und Kalender, Hochladen, Einstellungen, Über Cumulus, Abmelden und Beenden">
+          <div class="mi dim">Alex Beispiel</div>
+          <div class="mi dim">alex@example.com</div>
+          <div class="mi dim">12.480 Fotos · 312 Kontakte</div>
+          <div class="sep"></div>
+          <div class="mi hi">iCloud öffnen</div>
+          <div class="mi">Fotos</div>
+          <div class="mi">iCloud Drive</div>
+          <div class="mi">Mail</div>
+          <div class="mi">Notizen</div>
+          <div class="mi">Kalender</div>
+          <div class="sep"></div>
+          <div class="mi">Dateien nach iCloud Drive hochladen …</div>
+          <div class="mi">Einstellungen <span class="arr">›</span></div>
+          <div class="sep"></div>
+          <div class="mi">Über Cumulus</div>
+          <div class="mi">Abmelden …</div>
+          <div class="mi">Beenden</div>
         </div>
         <p class="caption">Schematische Darstellung mit Beispieldaten</p>
       </div>
@@ -312,44 +326,44 @@
 
   <section id="installieren">
     <h2>Installieren</h2>
-    <p class="section-lead">Cumulus kommt als fertiges Paket. Alles, was die App braucht, zieht die Paketverwaltung automatisch aus den offiziellen Quellen deiner Distribution.</p>
+    <p class="section-lead">Cumulus kommt als fertiges Paket aus einer eigenen, signierten Paketquelle. Alles, was die App braucht, zieht die Paketverwaltung automatisch aus den offiziellen Quellen deiner Distribution.</p>
     <div class="steps">
       <div class="card">
         <span class="step-num">1</span>
-        <h3>Per Doppelklick</h3>
+        <h3>Empfohlen: Paketquelle</h3>
+        <p>Schlüssel und Paketquelle einrichten, dann installieren. Drei Zeilen im Terminal:</p>
+        <div class="code" id="cmd-install"><span class="p">$ </span>wget -qO- https://pr3mutos88.github.io/cumulus/apt/cumulus-archive-keyring.gpg | sudo tee /usr/share/keyrings/cumulus-archive-keyring.gpg &gt;/dev/null
+<span class="p">$ </span>wget -qO- https://pr3mutos88.github.io/cumulus/apt/cumulus.list | sudo tee /etc/apt/sources.list.d/cumulus.list &gt;/dev/null
+<span class="p">$ </span>sudo apt update &amp;&amp; sudo apt install cumulus<button class="copy" type="button" data-target="cmd-install">Kopieren</button></div>
+      </div>
+      <div class="card">
+        <span class="step-num">2</span>
+        <h3>Oder per Doppelklick</h3>
         <p>Lade die Datei <code>cumulus_1.0.1_all.deb</code> herunter und öffne sie mit einem Doppelklick. Die Paketinstallation fragt nach deinem Passwort und richtet alles ein.</p>
         <div class="buttons" style="margin-top:18px">
           <a class="btn btn-primary" href="https://github.com/Pr3mutoS88/cumulus/releases/download/v1.0.1/cumulus_1.0.1_all.deb">.deb herunterladen</a>
           <a class="btn btn-ghost" href="https://github.com/Pr3mutoS88/cumulus/releases">Alle Versionen</a>
         </div>
       </div>
-      <div class="card">
-        <span class="step-num">2</span>
-        <h3>Oder im Terminal</h3>
-        <p>Paketquelle einrichten und installieren in einem Rutsch:</p>
-        <div class="code" id="cmd-install"><span class="p">$ </span>wget -qO- https://pr3mutos88.github.io/cumulus/apt/cumulus-archive-keyring.gpg | sudo tee /usr/share/keyrings/cumulus-archive-keyring.gpg &gt;/dev/null
-<span class="p">$ </span>wget -qO- https://pr3mutos88.github.io/cumulus/apt/cumulus.list | sudo tee /etc/apt/sources.list.d/cumulus.list &gt;/dev/null
-<span class="p">$ </span>sudo apt update &amp;&amp; sudo apt install cumulus<button class="copy" type="button" data-target="cmd-install">Kopieren</button></div>
-      </div>
     </div>
     <p class="req"><b>Updates kommen automatisch.</b> Egal welchen Weg du nimmst: Cumulus richtet seine eigene, signierte Paketquelle ein. Neue Versionen erscheinen dann wie alle anderen Programme in der <b>Aktualisierungsverwaltung</b> (bzw. unter Ubuntu in der Anwendung „Aktualisierungen“).</p>
-    <p class="req">Danach findest du <b>Cumulus</b> im Startmenü. Klick auf <b>Bei iCloud anmelden</b>, melde dich an und bestätige den Zwei-Faktor-Code. Wenn Apple fragt, ob du dem Browser vertrauen willst, wähle <b>Vertrauen</b>, dann hält die Sitzung länger.<br>
+    <p class="req">Danach findest du <b>Cumulus</b> im Startmenü. Nach dem Start erscheint die Wolke im Systembereich. Klick sie an (oder wähle im Menü <b>Bei iCloud anmelden …</b>), melde dich an und bestätige den Zwei-Faktor-Code. Unter <b>Einstellungen</b> im Menü kannst du Cumulus beim Anmelden am Computer automatisch starten lassen. Wenn Apple fragt, ob du dem Browser vertrauen willst, wähle <b>Vertrauen</b>, dann hält die Sitzung länger.<br>
     Entfernen: <code>sudo apt remove cumulus</code>. Für andere Distributionen liegt im Repository ein Flatpak-Manifest zum Selbstbauen.</p>
   </section>
 
   <section>
     <h2>Wie es weitergeht</h2>
-    <p class="section-lead">Cumulus wächst Schritt für Schritt. Der Login trägt, Version 1.0 ist da.</p>
+    <p class="section-lead">Cumulus wächst Schritt für Schritt. Version 1.0 ist stabil und im Alltag im Einsatz.</p>
     <div class="status">
       <div class="card">
         <span class="tag now">Jetzt</span>
-        <h3>Version 1.0</h3>
-        <p>Sichere Anmeldung, Schnellzugriff im Systembereich, Desktop-Meldungen und Hochladen nach iCloud Drive per Drag &amp; Drop.</p>
+        <h3>Version 1.0 · stabil</h3>
+        <p>Sichere Anmeldung, Wolke im Systembereich mit Schnellzugriff, Desktop-Meldungen, Hoch- und Herunterladen, Einstellungen und automatische Updates.</p>
       </div>
       <div class="card">
         <span class="tag next">Als Nächstes</span>
-        <h3>Rückmeldungen sammeln</h3>
-        <p>Testen auf verschiedenen Systemen und Konten, Stolpersteine finden und beheben.</p>
+        <h3>Pflege und Feinschliff</h3>
+        <p>Rückmeldungen aufnehmen, auf weiteren Systemen testen und kleine Verbesserungen per Update ausliefern.</p>
       </div>
       <div class="card">
         <span class="tag later">Später</span>
@@ -375,7 +389,15 @@
     </details>
     <details>
       <summary>Kann ich damit schon Fotos ansehen oder Dateien synchronisieren?</summary>
-      <p>Ansehen ja: Über „iCloud öffnen“ bekommst du die iCloud-Webseite mit Fotos, Mail und iCloud Drive in einem eigenen Fenster. Dateien landen beim Herunterladen im Ordner „Downloads“. Automatisches Synchronisieren mit Ordnern auf dem Rechner gibt es noch nicht.</p>
+      <p>Ansehen ja: Ein Klick auf die Wolke öffnet iCloud mit Fotos, Mail und iCloud Drive in einem eigenen Fenster. Hochladen geht per Drag &amp; Drop oder über das Menü, Downloads landen im Ordner „Downloads“ oder in dem Ordner, den du unter Einstellungen wählst. Automatisches Synchronisieren mit Ordnern auf dem Rechner gibt es noch nicht.</p>
+    </details>
+    <details>
+      <summary>Wie bekomme ich Updates?</summary>
+      <p>Automatisch. Cumulus richtet eine eigene, signierte Paketquelle ein. Neue Versionen erscheinen in der Aktualisierungsverwaltung (unter Ubuntu in „Aktualisierungen“), genau wie bei anderen Programmen.</p>
+    </details>
+    <details>
+      <summary>Ich sehe kein Fenster. Läuft Cumulus?</summary>
+      <p>Ja, das ist so gewollt. Cumulus startet nur mit der Wolke im Systembereich. Ein Klick darauf öffnet iCloud oder, wenn du nicht angemeldet bist, Apples Anmeldefenster. Alles Weitere steht im Menü der Wolke.</p>
     </details>
     <details>
       <summary>Ist Cumulus von Apple?</summary>
