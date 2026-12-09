@@ -185,3 +185,40 @@ def test_tray_icon_files_exist():
     for variant in ("", "panel-dark", "panel-light"):
         files = tray.icon_files("io.github.cumulus.Cumulus", variant)
         assert len(files) == (3 if variant == "" else 4), variant  # no 22×22 app icon
+
+
+def test_icon_theme_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(tray.os.path, "exists",
+                        lambda p, _e=tray.os.path.exists: False if p == "/.flatpak-info" else _e(p))
+    installed = "/usr/share/icons/hicolor/22x22/apps/io.example.App-panel-dark.png"
+    assert tray.icon_theme_path([installed], "io.example.App-panel-dark") == "/usr/share/icons"
+    # Source tree: not laid out as an icon theme, the pixmaps carry the icon.
+    assert tray.icon_theme_path(["/src/packaging/icons/tray/22x22/panel-dark.png"],
+                                "io.example.App-panel-dark") == ""
+    assert tray.icon_theme_path([], "x") == ""
+
+
+def test_theme_path_and_tooltip_on_bus(host):
+    conn, _registered = host
+    t = tray.Tray("io.example.App", "App", "io.example.App-panel-dark",
+                  ["/usr/share/icons/hicolor/22x22/apps/io.example.App-panel-dark.png"],
+                  lambda: None, [])
+    t.start()
+    try:
+        assert spin(lambda: t.available)
+        t.set_tooltip("Nicht angemeldet")
+
+        def get(name):
+            box = []
+            conn.call(t._bus_name, tray.ITEM_PATH, "org.freedesktop.DBus.Properties", "Get",
+                      GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", name)),
+                      GLib.VariantType("(v)"), Gio.DBusCallFlags.NONE, 2000, None,
+                      lambda c, r: box.append(c.call_finish(r)))
+            assert spin(lambda: box)
+            return box[0].unpack()[0]
+
+        if not tray.os.path.exists("/.flatpak-info"):
+            assert get("IconThemePath") == "/usr/share/icons"
+        assert get("ToolTip")[2:] == ("App", "Nicht angemeldet")
+    finally:
+        t.stop()

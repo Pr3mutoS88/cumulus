@@ -1,6 +1,6 @@
 # Cumulus 1.0
 
-Stabile Version 1.0.1. **Projektseite:** https://pr3mutos88.github.io/cumulus/
+Stabile Version 1.0.2. **Projektseite:** https://pr3mutos88.github.io/cumulus/
 
 > **Hinweis:** Cumulus ist ein inoffizielles Projekt und steht in keiner
 > Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc.
@@ -93,7 +93,7 @@ sudo apt update && sudo apt install cumulus
 ```
 
 Oder die fertige `.deb` unter **Releases** auf GitHub herunterladen und mit
-Doppelklick installieren (`sudo apt install ./cumulus_1.0.1_all.deb`). Ab
+Doppelklick installieren (`sudo apt install ./cumulus_1.0.2_all.deb`). Ab
 Version 0.6.0 bringt das Paket die Paketquelle selbst mit, Updates kommen
 also auch so automatisch.
 

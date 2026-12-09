@@ -58,3 +58,11 @@ def test_tray_click(page, expected):
     fake.start_login = lambda: calls.append("login")
     app.MainWindow.tray_click(fake)
     assert calls == expected
+
+
+def test_tray_tooltip():
+    lines = ["Name", "nutzer@example.com", "10 Fotos", "5 Kontakte"]
+    assert app.tray_tooltip("account", lines) == "Angemeldet als nutzer@example.com"
+    assert app.tray_tooltip("account", ["", "…", "", ""]) == "Bei iCloud angemeldet"
+    assert app.tray_tooltip("login", []) == "Nicht angemeldet"
+    assert app.tray_tooltip("account", lines, "Hochladen: 5 %") == "Hochladen: 5 %"
