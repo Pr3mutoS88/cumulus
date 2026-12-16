@@ -265,6 +265,21 @@ def argb_pixmaps(paths: list[str]) -> list[tuple[int, int, bytes]]:
     return out
 
 
+def pixmap_variant(pixmaps: list[tuple[int, int, bytes]]) -> GLib.Variant:
+    """IconPixmap as a(iiay), built directly from the bytes.
+
+    GLib.Variant("a(iiay)", ...) wraps every single byte in its own Python
+    object: for the four icon sizes (about 30 000 bytes) that took around a
+    second on an older laptop. Cinnamon's tray asks with a 5 s timeout, so a
+    slow answer meant a red "image missing" square and no menu.
+    """
+    items = [GLib.Variant.new_tuple(GLib.Variant("i", w), GLib.Variant("i", h),
+                                    GLib.Variant.new_from_bytes(GLib.VariantType("ay"),
+                                                                GLib.Bytes.new(data), True))
+             for w, h, data in pixmaps]
+    return GLib.Variant.new_array(GLib.VariantType("(iiay)"), items)
+
+
 class Tray:
     """One tray icon. ``on_activate`` runs on a left click."""
 
@@ -274,6 +289,7 @@ class Tray:
         self._app_id, self._title, self._icon_name = app_id, title, icon_name
         self._theme_path = icon_theme_path(icon_files, icon_name)
         self._pixmaps = argb_pixmaps(icon_files)
+        self._pixmap_variant = pixmap_variant(self._pixmaps)
         self._tooltip = ""
         self._on_activate = on_activate
         self._items = items
@@ -336,6 +352,7 @@ class Tray:
         self._icon_name = icon_name
         self._theme_path = icon_theme_path(icon_files, icon_name)
         self._pixmaps = argb_pixmaps(icon_files)
+        self._pixmap_variant = pixmap_variant(self._pixmaps)
         if self._conn:
             self._conn.emit_signal(None, ITEM_PATH, "org.kde.StatusNotifierItem", "NewIcon", None)
 
@@ -402,22 +419,23 @@ class Tray:
     # -- org.kde.StatusNotifierItem ------------------------------------------
 
     def _item_prop(self, _conn, _sender, _path, _iface, name):
-        pix = GLib.Variant("a(iiay)", self._pixmaps)
+        # Only the property asked for is built: GetAll asks for each in turn.
         values = {
-            "Category": GLib.Variant("s", "ApplicationStatus"),
-            "Id": GLib.Variant("s", self._app_id),
-            "Title": GLib.Variant("s", self._title),
-            "Status": GLib.Variant("s", "Active"),
-            "WindowId": GLib.Variant("i", 0),
-            "IconName": GLib.Variant("s", self._icon_name),
-            "IconThemePath": GLib.Variant("s", self._theme_path),
-            "IconPixmap": pix,
-            "ToolTip": GLib.Variant("(sa(iiay)ss)", (self._icon_name, [],
-                                                    self._title, self._tooltip)),
-            "ItemIsMenu": GLib.Variant("b", False),
-            "Menu": GLib.Variant("o", MENU_PATH),
+            "Category": lambda: GLib.Variant("s", "ApplicationStatus"),
+            "Id": lambda: GLib.Variant("s", self._app_id),
+            "Title": lambda: GLib.Variant("s", self._title),
+            "Status": lambda: GLib.Variant("s", "Active"),
+            "WindowId": lambda: GLib.Variant("i", 0),
+            "IconName": lambda: GLib.Variant("s", self._icon_name),
+            "IconThemePath": lambda: GLib.Variant("s", self._theme_path),
+            "IconPixmap": lambda: self._pixmap_variant,
+            "ToolTip": lambda: GLib.Variant("(sa(iiay)ss)", (self._icon_name, [],
+                                                            self._title, self._tooltip)),
+            "ItemIsMenu": lambda: GLib.Variant("b", False),
+            "Menu": lambda: GLib.Variant("o", MENU_PATH),
         }
-        return values.get(name)
+        make = values.get(name)
+        return make() if make else None
 
     def _item_call(self, _conn, _sender, _path, _iface, method, _params, invocation):
         if method in ("Activate", "SecondaryActivate"):

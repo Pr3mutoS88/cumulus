@@ -241,3 +241,40 @@ def test_announces_again_after_registering(host, monkeypatch):
     finally:
         conn.signal_unsubscribe(sub)
         t.stop()
+
+
+def test_pixmap_variant_fast_and_equal():
+    import time
+    pix = [(s, s, bytes(range(256)) * (s * s * 4 // 256) + bytes(s * s * 4 % 256))
+           for s in (22, 32, 48, 64)]
+    start = time.monotonic()
+    for _ in range(20):
+        v = tray.pixmap_variant(pix)
+    assert time.monotonic() - start < 0.5  # the old way took ~0.1 s for one
+    assert v.get_type_string() == "a(iiay)"
+    assert v.equal(GLib.Variant("a(iiay)", pix))
+    assert tray.pixmap_variant([]).get_type_string() == "a(iiay)"
+
+
+def test_get_all_answers_quickly(host):
+    """Cinnamon's tray gives GetAll 5 s; the answer must come well within that."""
+    import time
+    conn, _registered = host
+    pix_file = tray.icon_files("io.github.cumulus.Cumulus", "panel-dark")
+    t = tray.Tray("io.example.App", "App", "io.example.App", pix_file, lambda: None, [])
+    t._pixmaps = t._pixmaps or [(64, 64, bytes(64 * 64 * 4))] * 4
+    t._pixmap_variant = tray.pixmap_variant(t._pixmaps)
+    t.start()
+    try:
+        assert spin(lambda: t.available)
+        box = []
+        start = time.monotonic()
+        conn.call(t._bus_name, tray.ITEM_PATH, "org.freedesktop.DBus.Properties", "GetAll",
+                  GLib.Variant("(s)", ("org.kde.StatusNotifierItem",)), GLib.VariantType("(a{sv})"),
+                  Gio.DBusCallFlags.NONE, 5000, None, lambda c, r: box.append(c.call_finish(r)))
+        assert spin(lambda: box)
+        assert time.monotonic() - start < 0.5
+        (props,) = box[0].unpack()
+        assert props["Menu"] == tray.MENU_PATH and len(props["IconPixmap"]) == len(t._pixmaps)
+    finally:
+        t.stop()
