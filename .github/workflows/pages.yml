@@ -2,7 +2,7 @@
 # Läuft, nachdem "Tests und Release" auf main fertig ist (oder von Hand).
 # Holt alle .deb aus den Releases, baut daraus die signierte Paketquelle unter
 # /apt und veröffentlicht sie zusammen mit docs/.
-# Braucht: Secret APT_SIGNING_KEY (und APT_SIGNING_KEY_2, der neue Schlüssel) und Settings -> Pages -> Source "GitHub Actions".
+# Braucht: Secret APT_SIGNING_KEY_2 (privater Signierschlüssel) und Settings -> Pages -> Source "GitHub Actions".
 name: Webseite und Paketquelle
 
 on:
@@ -41,16 +41,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Signierschlüssel laden
         run: |
-          if [ -z "$APT_SIGNING_KEY" ]; then
-            echo "::error::Secret APT_SIGNING_KEY fehlt (Settings -> Secrets and variables -> Actions)."
+          if [ -z "$APT_SIGNING_KEY_2" ]; then
+            echo "::error::Secret APT_SIGNING_KEY_2 fehlt (Settings -> Secrets and variables -> Actions)."
             exit 1
           fi
-          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
-          if [ -n "$APT_SIGNING_KEY_2" ]; then
-            printf '%s\n' "$APT_SIGNING_KEY_2" | gpg --batch --import
-          fi
+          printf '%s\n' "$APT_SIGNING_KEY_2" | gpg --batch --import
         env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
           APT_SIGNING_KEY_2: ${{ secrets.APT_SIGNING_KEY_2 }}
       - name: Webseite und Paketquelle bauen
         run: |
