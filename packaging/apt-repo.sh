@@ -2,10 +2,10 @@
 # Builds and signs the APT package source.
 # Usage: sh packaging/apt-repo.sh <folder-with-debs> <output-folder>
 # Signs with every key from packaging/apt/cumulus-archive-keyring.gpg (shipped
-# in every .deb) whose private part is in gpg. In GitHub Actions these come
-# from the secrets APT_SIGNING_KEY and APT_SIGNING_KEY_2. apt accepts the
-# source if it trusts one of the signatures, so PCs that only know the old key
-# keep getting updates while the key is being replaced.
+# in every .deb) whose private part is in gpg. In GitHub Actions it comes from
+# the secret APT_SIGNING_KEY_2. To replace the key, ship and sign with the old
+# and the new one for a while: apt accepts the source if it trusts one of the
+# signatures, so PCs that only know the old key keep getting updates.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=$1 OUT=$2
@@ -19,7 +19,7 @@ for fpr in $(gpg --show-keys --with-colons "$KEYRING" | awk -F: '/^pub/ {p=1} /^
     fi
 done
 if [ -z "$SIGNERS" ]; then
-    echo "Kein privater Signierschlüssel vorhanden (Secrets APT_SIGNING_KEY, APT_SIGNING_KEY_2)." >&2
+    echo "Kein privater Signierschlüssel vorhanden (Secret APT_SIGNING_KEY_2)." >&2
     exit 1
 fi
 python3 -I "$ROOT/packaging/apt_repo.py" "$SRC" "$OUT"

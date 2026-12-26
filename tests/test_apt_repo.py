@@ -56,7 +56,7 @@ def gpg(home, *args, **kw):
 @pytest.mark.parametrize("secrets,trusted,ok", [
     (("old", "new"), "old", True),   # PC without the update that brings the new key
     (("old", "new"), "new", True),
-    (("old",), "both", True),        # APT_SIGNING_KEY_2 not stored yet
+    (("old",), "both", True),        # new secret not stored yet
     (("new",), "both", True),        # old key retired
     (("new",), "old", False),
 ])
@@ -97,11 +97,11 @@ def test_key_change_keeps_apt_working(tmp_path, secrets, trusted, ok):
     assert (res.returncode == 0) == ok, res.stdout + res.stderr
 
 
-def test_keyring_has_old_and_new_key():
+def test_keyring_has_only_the_current_key():
     if shutil.which("gpg") is None:
         pytest.skip("gpg fehlt")
     out = subprocess.run(["gpg", "--show-keys", "--with-colons",
                           os.path.join(ROOT, "packaging", "apt", "cumulus-archive-keyring.gpg")],
                          check=True, capture_output=True, text=True).stdout
     fprs = [l.split(":")[9] for l in out.splitlines() if l.startswith("fpr")]
-    assert fprs == ["F5F569FE0E8CFAE54533D4271E8F599E9BC393CB", "B5FF81114347BEC79B5A9BA4FF6184C2DF3AD63C"]
+    assert fprs == ["B5FF81114347BEC79B5A9BA4FF6184C2DF3AD63C"]
