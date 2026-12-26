@@ -45,3 +45,63 @@ def test_deb_ships_package_source():
         line = [l for l in f if l.startswith("deb ")][0]
     assert "signed-by=/usr/share/keyrings/cumulus-archive-keyring.gpg" in line
     assert "https://pr3mutos88.github.io/cumulus/apt stable main" in line
+
+
+def gpg(home, *args, **kw):
+    return subprocess.run(["gpg", "--homedir", str(home), "--batch", *args],
+                          check=True, capture_output=True, **kw).stdout
+
+
+@pytest.mark.skipif(not all(map(shutil.which, ("gpg", "gpgv", "apt-get"))), reason="gpg oder apt fehlt")
+@pytest.mark.parametrize("secrets,trusted,ok", [
+    (("old", "new"), "old", True),   # PC without the update that brings the new key
+    (("old", "new"), "new", True),
+    (("old",), "both", True),        # APT_SIGNING_KEY_2 not stored yet
+    (("new",), "both", True),        # old key retired
+    (("new",), "old", False),
+])
+def test_key_change_keeps_apt_working(tmp_path, secrets, trusted, ok):
+    root = tmp_path / "root"
+    shutil.copytree(os.path.join(ROOT, "packaging"), root / "packaging",
+                    ignore=shutil.ignore_patterns("icons"))
+    public = {}
+    ci = tmp_path / "ci"
+    ci.mkdir(mode=0o700)
+    for name in ("old", "new"):
+        home = tmp_path / name
+        home.mkdir(mode=0o700)
+        gpg(home, "--passphrase", "", "--quick-gen-key", f"Test {name}", "ed25519", "sign", "never")
+        public[name] = gpg(home, "--export")
+        if name in secrets:
+            gpg(ci, "--import", input=gpg(home, "--export-secret-keys"))
+    public["both"] = public["old"] + public["new"]
+    (root / "packaging/apt/cumulus-archive-keyring.gpg").write_bytes(public["both"])
+    (tmp_path / "debs").mkdir()
+    make_deb(str(tmp_path), "9.9.9")
+    repo = tmp_path / "repo"
+    subprocess.run(["sh", str(root / "packaging/apt-repo.sh"), str(tmp_path / "debs"), str(repo)],
+                   check=True, env={**os.environ, "GNUPGHOME": str(ci)})
+
+    pc = tmp_path / "pc"
+    for d in ("lists/partial", "cache/archives/partial"):
+        os.makedirs(pc / d)
+    (pc / "trusted.gpg").write_bytes(public[trusted])
+    (pc / "sources.list").write_text(f"deb [signed-by={pc}/trusted.gpg] file:{repo} stable main\n")
+    (pc / "status").write_text("")
+    res = subprocess.run(
+        ["apt-get", "update", "-o", f"Dir::State::Lists={pc}/lists", "-o", f"Dir::Cache={pc}/cache",
+         "-o", f"Dir::State::status={pc}/status", "-o", f"Dir::Etc::SourceList={pc}/sources.list",
+         "-o", "Dir::Etc::SourceParts=-", "-o", "APT::Sandbox::User=root",
+         "-o", "APT::Update::Error-Mode=any"],
+        capture_output=True, text=True)
+    assert (res.returncode == 0) == ok, res.stdout + res.stderr
+
+
+def test_keyring_has_old_and_new_key():
+    if shutil.which("gpg") is None:
+        pytest.skip("gpg fehlt")
+    out = subprocess.run(["gpg", "--show-keys", "--with-colons",
+                          os.path.join(ROOT, "packaging", "apt", "cumulus-archive-keyring.gpg")],
+                         check=True, capture_output=True, text=True).stdout
+    fprs = [l.split(":")[9] for l in out.splitlines() if l.startswith("fpr")]
+    assert fprs == ["F5F569FE0E8CFAE54533D4271E8F599E9BC393CB", "B5FF81114347BEC79B5A9BA4FF6184C2DF3AD63C"]
