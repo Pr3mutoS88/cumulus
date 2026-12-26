@@ -1,6 +1,6 @@
 # Cumulus 1.0
 
-Stabile Version 1.0.4. **Projektseite:** https://pr3mutos88.github.io/cumulus/
+Stabile Version 1.0.5. **Projektseite:** https://pr3mutos88.github.io/cumulus/
 
 > **Hinweis:** Cumulus ist ein inoffizielles Projekt und steht in keiner
 > Verbindung zu Apple Inc. iCloud und Apple sind Marken von Apple Inc.
@@ -93,13 +93,15 @@ sudo apt update && sudo apt install cumulus
 ```
 
 Oder die fertige `.deb` unter **Releases** auf GitHub herunterladen und mit
-Doppelklick installieren (`sudo apt install ./cumulus_1.0.4_all.deb`). Ab
+Doppelklick installieren (`sudo apt install ./cumulus_1.0.5_all.deb`). Ab
 Version 0.6.0 bringt das Paket die Paketquelle selbst mit, Updates kommen
 also auch so automatisch.
 
 Die Paketquelle liegt unter `https://pr3mutos88.github.io/cumulus/apt` und ist
-mit dem Schlüssel `F5F5 69FE 0E8C FAE5 4533  D427 1E8F 599E 9BC3 93CB`
-signiert (`packaging/apt/cumulus-archive-keyring.gpg`).
+mit diesen Schlüsseln signiert (`packaging/apt/cumulus-archive-keyring.gpg`):
+
+- bisher: `F5F5 69FE 0E8C FAE5 4533  D427 1E8F 599E 9BC3 93CB`
+- neu ab 1.0.5: `B5FF 8111 4347 BEC7 9B5A  9BA4 FF61 84C2 DF3A D63C`
 
 Danach steht **Cumulus** im Startmenü. Entfernen: `sudo apt remove cumulus`.
 Paket neu bauen: `sh packaging/build.sh` (Name, App-ID und Version kommen nur
@@ -206,7 +208,8 @@ Das geht automatisch über GitHub Actions (`.github/workflows/release.yml`):
 3. Danach baut `.github/workflows/pages.yml` die Projektseite (`docs/`)
    zusammen mit der signierten Paketquelle (`/apt`, alle `.deb` aus den
    Releases) und veröffentlicht beides auf GitHub Pages. Dafür braucht es das
-   Secret `APT_SIGNING_KEY` (privater Signierschlüssel) und unter
+   Secrets `APT_SIGNING_KEY` (bisheriger privater Signierschlüssel) und
+   `APT_SIGNING_KEY_2` (neuer Schlüssel) sowie unter
    *Settings → Pages* die Quelle **GitHub Actions**.
 
 ## Rechte
