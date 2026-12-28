@@ -26,9 +26,9 @@ TOKEN = ck.StoredCookie("X-APPLE-WEBAUTH-TOKEN", SECRET, ".icloud.com")
 def test_sanitize_removes_proxy_keylog_and_truststore_vars():
     env = {"HTTPS_PROXY": "http://mitm:8080", "http_proxy": "x", "SSLKEYLOGFILE": "/tmp/k",
            "SSL_CERT_FILE": "/tmp/evil.pem", "WEBKIT_INSPECTOR_SERVER": "127.0.0.1:9",
-           "HOME": "/home/max"}
+           "HOME": "/home/benutzer"}
     removed = netsec.sanitize_environment(env)
-    assert env == {"HOME": "/home/max"}
+    assert env == {"HOME": "/home/benutzer"}
     assert "SSLKEYLOGFILE" in removed
 
 
