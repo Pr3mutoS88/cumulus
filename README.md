@@ -210,6 +210,8 @@ Das geht automatisch über GitHub Actions (`.github/workflows/release.yml`):
    Secret `APT_SIGNING_KEY_2` (privater Signierschlüssel) und unter
    *Settings → Pages* die Quelle **GitHub Actions**.
 
-## Rechte
+---
 
-Copyright © 2026 Maximilian Baumbach. Alle Rechte vorbehalten.
+© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.
+
+Eigentümer und Ersteller von Programm, Skripten und Produktseite ist Maximilian Baumbach. Das veröffentlichte Programm darf zum privaten Gebrauch genutzt werden. Der Quellcode ist zur Ansicht veröffentlicht; eine weitergehende Lizenz wird nicht erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.
